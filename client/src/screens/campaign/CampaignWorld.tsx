@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Compass } from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { WorldEntryType, WorldEntryView } from '@quest-fast/shared';
+import type { WorldEntryType, WorldEntryView, WorldListResponse } from '@quest-fast/shared';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Skeleton } from '../../components/Skeleton';
@@ -14,6 +14,8 @@ import { worldEntryKey, worldKey } from '../../lib/world-cache';
 import { CampaignPage } from './CampaignPage';
 import { errorMessage, useCampaignScreen } from './campaign-screen';
 import { WorldEntryFormDialog } from './WorldEntryFormDialog';
+
+const LIST = 'list';
 
 type Editing = { entry: WorldEntryView | null; type: WorldEntryType } | null;
 
@@ -35,6 +37,9 @@ function EntryPanel({ campaignId, entryId, isMaster, viewerNames, onEdit, onDele
     mutationFn: () => api.deleteWorldEntry(campaignId, entryId),
     onSuccess: () => {
       queryClient.removeQueries({ queryKey: worldEntryKey(campaignId, entryId) });
+      // The row leaves the list now, not when the refetch lands: nothing can take the focus to it.
+      queryClient.setQueryData<WorldListResponse>(worldKey(campaignId), (list) =>
+        list && { ...list, entries: list.entries.filter((item) => item.id !== entryId) });
       void queryClient.invalidateQueries({ queryKey: worldKey(campaignId) });
       onDeleted();
     },
@@ -78,7 +83,8 @@ export function CampaignWorld({ campaignId }: { campaignId: string }) {
   const listRef = useRef<HTMLElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   // On a phone the entry takes the list's place: the focus has to follow it
-  // there and back, or it falls to the page with the hidden button.
+  // there and back, or it falls to the page with the hidden button. `LIST`
+  // sends it to the list itself, for an entry that no longer has a row.
   const returnTo = useRef<string | null>(null);
   useEffect(() => {
     if (selectedId) {
@@ -89,12 +95,16 @@ export function CampaignWorld({ campaignId }: { campaignId: string }) {
     const id = returnTo.current;
     returnTo.current = null;
     if (!id) return;
-    const row = listRef.current?.querySelector<HTMLElement>(`[data-entry-id="${CSS.escape(id)}"]`);
+    const row = id === LIST ? null : listRef.current?.querySelector<HTMLElement>(`[data-entry-id="${CSS.escape(id)}"]`);
     // The entry may be gone (deleted, hidden): the list itself takes the focus.
     (row ?? listRef.current)?.focus();
   }, [selectedId]);
   const backToList = () => {
     returnTo.current = selectedId;
+    setSelectedId(null);
+  };
+  const afterDelete = () => {
+    returnTo.current = LIST;
     setSelectedId(null);
   };
 
@@ -145,7 +155,7 @@ export function CampaignWorld({ campaignId }: { campaignId: string }) {
                 <ArrowLeft size={18} aria-hidden="true" /> Voltar à lista
               </Button>
               <EntryPanel campaignId={campaignId} entryId={selectedId} isMaster={isMaster} viewerNames={viewerNames}
-                onEdit={(entry) => setEditing({ entry, type: entry.type })} onDeleted={backToList} />
+                onEdit={(entry) => setEditing({ entry, type: entry.type })} onDeleted={afterDelete} />
             </>
           ) : (
             <EmptyState icon={Compass} title="Escolha uma entrada"
