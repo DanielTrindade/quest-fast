@@ -414,7 +414,9 @@ Entrega em quatro PRs empilhados:
    escreve; o jogador recebe 404 para a entrada que não vê), limite de 500
    entradas por campanha, quem sai da campanha deixa de ver o que foi
    revelado a ele e aviso `world.changed` sem conteúdo.
-3. **Componentes.** Markdown seguro, lista, detalhe e o diálogo do mestre no
+3. **Componentes — em revisão.** `Markdown` (HTML vira texto, links só
+   http, https e mailto, imagem no texto vira link), `WorldEntryList`,
+   `WorldEntryDetail`, `WorldEntryForm` e `WorldVisibilityBadge` no
    Storybook.
 4. **Tela.** Rota Mundo, seed com NPC e quest.
 

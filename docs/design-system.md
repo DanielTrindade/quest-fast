@@ -410,3 +410,13 @@ A #113 põe as áreas de magia no `MapCanvas`, a barra no `AreaToolbar` e a list
 - **Fica até limpar.** O texto vale para toda rolagem da Mesa até ser apagado, guardado na aba do navegador (`sessionStorage`, por campanha). Com algo preenchido, a barra mostra o selo **Ativo** (`Badge` `accent`) e **Limpar**, para ninguém rolar com uma Bênção que já acabou.
 - **O texto vai, o servidor rola.** O campo aceita `+1d4`, `-1d4`, `+2`, `1d4-1`; o inválido avisa ali mesmo, e o servidor recusa a rolagem com a mesma mensagem.
 - **No resultado, à parte.** A decomposição soma o modificador com o que foi digitado entre parênteses ("12 + 5 + 3 (+1d4) = 20"), e os dados dele entram depois dos da rolagem. O dado subtraído (Perdição) aparece como "−2", com borda e número em `danger`, e o leitor de tela ouve "subtraído".
+
+## Mundo (4 de dezembro de 2026)
+
+A fase 3 põe NPCs, locais, quests e diários na campanha (stories em `Componentes/Mundo`).
+
+- **`Markdown`** renderiza o texto do mestre com `react-markdown` e `remark-gfm`. HTML digitado vira texto (não é interpretado nem some), links abrem em outra aba só para `http`, `https` e `mailto`, e uma imagem no meio do texto vira link "(imagem externa)": não carrega imagem de terceiros na tela de cada jogador. Os títulos começam um nível abaixo do título da entrada.
+- **`WorldEntryList`** tem uma aba por tipo, busca sem acento pelo título e uma linha por entrada, com miniatura (ou o ícone do tipo), status da quest ou data da sessão e o selo de visibilidade. Sem `onCreate`, não oferece "Nova entrada": é a lista do jogador.
+- **`WorldVisibilityBadge`**: o mestre vê "Todos", "Só o mestre" ou "Alguns jogadores"; o jogador vê só "Revelada a você" numa entrada revelada a ele, nunca quem mais a vê.
+- **`WorldEntryDetail`** mostra a imagem larga, o texto e, para o mestre, as notas na `Surface` secreta ("Só você vê isto") e a quem a entrada foi revelada. Excluir pede confirmação no próprio lugar.
+- **`WorldEntryForm`** valida com o mesmo `parseWorldEntry` do servidor. Uma entrada nova nasce "Só o mestre", para nada chegar à mesa antes da decisão; "Alguns jogadores" abre a escolha por nome em chips. O tipo só é escolhido na criação.
