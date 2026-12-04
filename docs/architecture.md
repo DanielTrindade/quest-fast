@@ -302,6 +302,9 @@ digitado de uma vez.
   não existisse. As notas do mestre e a lista de quem vê saem só para o
   mestre (`toEntryView`). O socket avisa `world.changed` sem conteúdo, e cada
   um pede de novo o que pode ler.
+  A imagem da entrada é um asset da mesma campanha; trocar, tirar a imagem
+  ou excluir a entrada só desliga o asset, como no bestiário (a spec previa
+  apagá-lo; o arquivo fica, com UUID novo a cada upload).
 
 ### Rolagem e feed ao vivo
 

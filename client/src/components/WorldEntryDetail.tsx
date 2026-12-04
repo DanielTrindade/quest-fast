@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { PencilSimple, Trash, Warning } from '@phosphor-icons/react';
 import type { WorldEntryView } from '@quest-fast/shared';
 import { QUEST_STATUS_LABELS, WORLD_TYPE_LABELS, formatSessionDate } from '../lib/world-labels';
@@ -90,17 +90,18 @@ export function WorldEntryDetail({ entry, viewerNames = {}, onEdit, onDelete, de
   deleteError?: string;
 }) {
   const { master } = entry;
+  const titleId = useId();
   const emptyText = master ? 'Sem texto para a mesa.' : 'O mestre ainda não escreveu nada aqui.';
 
   return (
-    <article className="grid min-w-0 content-start gap-4" aria-labelledby={`world-entry-${entry.id}`}>
+    <article className="grid min-w-0 content-start gap-4" aria-labelledby={titleId}>
       {entry.imageUrl && (
         <img src={entry.imageUrl} alt={`Imagem de ${entry.title}`}
           className="max-h-80 w-full rounded-panel border border-border object-cover" />
       )}
       <header className="grid gap-2">
         <p className="m-0 text-small text-text-secondary">{WORLD_TYPE_LABELS[entry.type]}</p>
-        <h2 id={`world-entry-${entry.id}`} className="m-0 font-display text-h1 font-semibold [overflow-wrap:anywhere]">{entry.title}</h2>
+        <h2 id={titleId} className="m-0 font-display text-h1 font-semibold [overflow-wrap:anywhere]">{entry.title}</h2>
         <EntryMeta entry={entry} />
         {master && entry.visibility === 'some' && <RevealedTo viewerIds={master.viewerIds} viewerNames={viewerNames} />}
       </header>
