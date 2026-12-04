@@ -418,13 +418,17 @@ Entrega em quatro PRs empilhados:
    http, https e mailto, imagem no texto vira link), `WorldEntryList`,
    `WorldEntryDetail`, `WorldEntryForm` e `WorldVisibilityBadge` no
    Storybook.
-4. **Tela.** Rota Mundo, seed com NPC e quest.
+4. **Tela — em revisão.** Rota Mundo (`/campaigns/:id/world`) no menu de
+   todos: abas por tipo, lista e entrada lado a lado (no celular, a entrada
+   toma o lugar da lista), diálogo do mestre para criar e editar, exclusão
+   em dois passos e atualização ao vivo pelo `world.changed`. O seed ganha
+   NPC, quest, uma carta revelada a um jogador, um local privado e um diário.
 
 ### Fechamento do MVP
 
 - Validação de formulários e tratamento de erros de ponta a ponta.
-- Seed completo: mestre, jogador, personagens, statblock, NPC e quest
-  (statblock e encontro já estão no seed; faltam NPC e quest, da fase 3).
+- Seed completo: mestre, jogador, personagens, statblock, encontro, NPC e
+  quest — entregue com a fase 3.
 
 ## Ideias levantadas (sem prioridade)
 

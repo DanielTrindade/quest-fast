@@ -192,7 +192,9 @@ src/
   (`CampaignWorkspace`: menu lateral e socket) com uma rota filha por tela:
   Visão geral (`/`), Mesa (`/table`: mapa no centro, ou o feed sem mapa
   aberto; painel lateral com o turno e as abas Ações, Dados e Feed; abaixo, a
-  fila do combate e o grupo), Preparo (`/prep`: encontros e bestiário, só do mestre) e Jogadores
+  fila do combate e o grupo), Preparo (`/prep`: encontros e bestiário, só do mestre), Mundo
+  (`/world`: NPCs, locais, quests e diário; todos leem o que o servidor deixa,
+  só o mestre escreve; no celular a entrada aberta toma o lugar da lista) e Jogadores
   (`/players`: o convite em destaque, membros, bloqueados). O item ativo do menu vem da rota
   (`aria-current="page"`). Jogador em `/prep` vê "não encontrado", como o
   servidor responde ao que não é dele. Rotas em inglês, texto em pt-BR.

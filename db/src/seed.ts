@@ -17,6 +17,8 @@ import {
   statblocks,
   tokens,
   users,
+  worldEntries,
+  worldEntryViewers,
 } from './index.ts';
 
 /**
@@ -416,6 +418,55 @@ db.insert(sessionEvents)
   })
   .run();
 
+// The world (phase 3): an NPC with the master's notes, a quest, a handout
+// revealed to one player, a private place and a journal.
+const worldAt = new Date();
+const world = [
+  {
+    type: 'npc' as const,
+    title: 'Sildar Hallwinter',
+    body: 'Guerreiro veterano da **Aliança dos Lordes**. Viajava com Gundren quando os goblins os emboscaram.\n\n- Quer encontrar Iarno Albrek\n- Paga bem por notícias da Mina Perdida',
+    gmNotes: 'Sabe que Iarno virou o **Cajado de Vidro**, mas não acredita nisso.',
+    visibility: 'public' as const,
+  },
+  {
+    type: 'quest' as const,
+    title: 'Resgatar Gundren Rockseeker',
+    body: 'Gundren foi levado pelos goblins do Clã Cragmaw. A trilha segue para o norte da estrada de Triboar.',
+    gmNotes: 'Ele está no Castelo Cragmaw, não no esconderijo.',
+    visibility: 'public' as const,
+    questStatus: 'active' as const,
+  },
+  {
+    type: 'location' as const,
+    title: 'Carta de Gundren',
+    body: '> A entrada da mina fica atrás da cachoeira. Não confie no capataz.\n\n— Gundren',
+    gmNotes: '',
+    visibility: 'some' as const,
+    viewerIds: [players[0].id],
+  },
+  {
+    type: 'location' as const,
+    title: 'Esconderijo dos Marcas Rubras',
+    body: 'Sob a mansão Tresendar, em ruínas.',
+    gmNotes: 'Doze bandidos, um nothic na cripta.',
+    visibility: 'private' as const,
+  },
+  {
+    type: 'journal' as const,
+    title: 'Sessão 1: emboscada na estrada',
+    body: 'O grupo caiu numa emboscada goblin a meio dia de Phandalin e seguiu a trilha até a caverna.',
+    gmNotes: '',
+    visibility: 'public' as const,
+    sessionDate: '2026-11-13',
+  },
+];
+for (const { viewerIds = [], ...entry } of world) {
+  const id = randomUUID();
+  db.insert(worldEntries).values({ id, campaignId: campaign.id, createdAt: worldAt, updatedAt: worldAt, ...entry }).run();
+  for (const userId of viewerIds) db.insert(worldEntryViewers).values({ entryId: id, userId }).run();
+}
+
 const session = randomUUID();
 db.insert(sessions)
   .values({
@@ -428,4 +479,5 @@ db.insert(sessions)
 console.log(`Campaign "${campaign.name}" created with invite code ${campaign.inviteCode}.`);
 console.log(`Encounter "Emboscada na estrada" ready to start, with ${bestiary.length} creatures in the bestiary.`);
 if (sceneName) console.log(`Scene "${sceneName}" open to the table, with the wolf under the fog.`);
+console.log(`World with ${world.length} entries: an NPC, a quest, a handout for ${players[0].name}, a private place and a journal.`);
 console.log(`Master session (qf_session cookie): ${session}`);

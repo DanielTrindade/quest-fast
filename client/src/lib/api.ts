@@ -39,6 +39,10 @@ import type {
   BansResponse,
   RollResponse,
   StatblockInput,
+  WorldEntryInput,
+  WorldEntryPatch,
+  WorldEntryResponse,
+  WorldListResponse,
   StatblockListResponse,
   StatblockResponse,
   TokenInput,
@@ -326,6 +330,22 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+
+  worldEntries: (campaignId: string) => request<WorldListResponse>(`/api/campaigns/${campaignId}/world`),
+  worldEntry: (campaignId: string, entryId: string) =>
+    request<WorldEntryResponse>(`/api/campaigns/${campaignId}/world/${entryId}`),
+  createWorldEntry: (campaignId: string, input: WorldEntryInput) =>
+    request<WorldEntryResponse>(`/api/campaigns/${campaignId}/world`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  updateWorldEntry: (campaignId: string, entryId: string, input: WorldEntryPatch | WorldEntryInput) =>
+    request<WorldEntryResponse>(`/api/campaigns/${campaignId}/world/${entryId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }),
+  deleteWorldEntry: (campaignId: string, entryId: string) =>
+    request<void>(`/api/campaigns/${campaignId}/world/${entryId}`, { method: 'DELETE' }),
 
   statblocks: (campaignId: string) => request<StatblockListResponse>(`/api/campaigns/${campaignId}/statblocks`),
   statblock: (campaignId: string, statblockId: string) =>
