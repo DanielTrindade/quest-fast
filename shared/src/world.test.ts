@@ -88,8 +88,10 @@ test('a journal needs a real session date and only a journal has one', () => {
 });
 
 test('a session date is a day of the calendar', () => {
-  assert.ok(isSessionDate('2028-02-29'));
-  for (const value of ['2026-02-29', '2026-13-01', '2026-1-01', '01/12/2026', '', 20261201, null]) {
+  for (const value of ['2028-02-29', '2000-02-29', '0001-01-01', '0050-06-15', '0099-12-31', '0004-02-29']) {
+    assert.ok(isSessionDate(value), value);
+  }
+  for (const value of ['2026-02-29', '1900-02-29', '0099-02-29', '0050-04-31', '2026-00-10', '2026-01-00', '2026-13-01', '2026-1-01', '01/12/2026', '', 20261201, null]) {
     assert.ok(!isSessionDate(value), String(value));
   }
 });
