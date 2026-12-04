@@ -13,6 +13,7 @@ import { feedRoutes } from './feed/routes.ts';
 import { statblockRoutes } from './statblocks/routes.ts';
 import { encounterRoutes } from './combat/routes.ts';
 import { sceneRoutes } from './scenes/routes.ts';
+import { worldRoutes } from './world/routes.ts';
 import { settleAbandonedLock } from './scenes/tokens.ts';
 import type { Context, Deps } from './context.ts';
 import { requireAuth } from './middleware.ts';
@@ -59,6 +60,7 @@ export function createApp({ serveClient = true, inviteAttempts, chatRate, ...dep
   app.route('/api/campaigns/:campaignId/statblocks', statblockRoutes());
   app.route('/api/campaigns/:campaignId/encounters', encounterRoutes());
   app.route('/api/campaigns/:campaignId/scenes', sceneRoutes());
+  app.route('/api/campaigns/:campaignId/world', worldRoutes());
 
   // Any missing route under /api is an API error, never the SPA's HTML.
   app.all('/api/*', (c) => c.json({ error: 'Rota não encontrada.' }, 404));

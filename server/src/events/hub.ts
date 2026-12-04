@@ -40,6 +40,11 @@ export type EventHub = {
   /** Sends `characters.changed` to the whole room: the roster is public to its members. */
   publishCharactersChanged(campaignId: string): void;
   /**
+   * Sends `world.changed` to the whole room: a hint with no data, since what
+   * each member may read of the world is filtered when it asks again.
+   */
+  publishWorldChanged(campaignId: string): void;
+  /**
    * Relays where a dragged token is to each connection whose viewer `canSee`
    * it, but the one that sent it. Never saved; the drop goes through REST.
    */
@@ -151,6 +156,10 @@ export function createEventHub(): EventHub {
 
     publishCharactersChanged(campaignId) {
       send(campaignId, () => ({ type: 'characters.changed' }));
+    },
+
+    publishWorldChanged(campaignId) {
+      send(campaignId, () => ({ type: 'world.changed' }));
     },
 
     publishTokenMoving(campaignId, moving, canSee, except) {

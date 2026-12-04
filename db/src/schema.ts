@@ -6,10 +6,13 @@ import {
   AREA_SHAPES,
   COMBATANT_SOURCES,
   ENCOUNTER_STATUSES,
+  QUEST_STATUSES,
   ROLES,
   SIZES,
   SUMMON_INITIATIVE_MODES,
   TOKEN_KINDS,
+  WORLD_ENTRY_TYPES,
+  WORLD_VISIBILITIES,
   type Ability,
   type ActiveCondition,
   type CombatEffect,
@@ -586,3 +589,51 @@ export const chatMessages = sqliteTable(
 );
 
 export type ChatMessageRow = typeof chatMessages.$inferSelect;
+
+/**
+ * Phase 3: the campaign's world. NPCs, places, quests and session journals
+ * the master writes. `gm_notes` is never sent to a player; `some` reveals
+ * the entry only to the players in `world_entry_viewers`.
+ */
+export const worldEntries = sqliteTable(
+  'world_entries',
+  {
+    id: text('id').primaryKey(),
+    campaignId: text('campaign_id')
+      .notNull()
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    type: text('type', { enum: WORLD_ENTRY_TYPES }).notNull(),
+    title: text('title').notNull(),
+    /** Markdown, rendered without raw HTML. */
+    body: text('body').notNull().default(''),
+    gmNotes: text('gm_notes').notNull().default(''),
+    visibility: text('visibility', { enum: WORLD_VISIBILITIES }).notNull().default('private'),
+    /** Quests only. */
+    questStatus: text('quest_status', { enum: QUEST_STATUSES }),
+    /** Journals only: `AAAA-MM-DD`, so text order is date order. */
+    sessionDate: text('session_date'),
+    imageAssetId: text('image_asset_id').references(() => assets.id, { onDelete: 'set null' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull().default(sql`(unixepoch() * 1000)`),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull().default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [index('world_entries_campaign_id_idx').on(table.campaignId)],
+);
+
+/** The players a `some` entry is revealed to. */
+export const worldEntryViewers = sqliteTable(
+  'world_entry_viewers',
+  {
+    entryId: text('entry_id')
+      .notNull()
+      .references(() => worldEntries.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    uniqueIndex('world_entry_viewers_entry_user_idx').on(table.entryId, table.userId),
+    index('world_entry_viewers_user_idx').on(table.userId),
+  ],
+);
+
+export type WorldEntryRow = typeof worldEntries.$inferSelect;

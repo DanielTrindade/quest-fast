@@ -295,6 +295,14 @@ digitado de uma vez.
   para o dono, então quem sai de uma campanha deixa de ver as fichas dela.
   Ativar (`POST .../characters/:id/activate`) é só do dono; nem o mestre ativa
   o personagem de outro.
+- Mundo (`/api/campaigns/:id/world`): só o mestre escreve. O jogador lê as
+  entradas públicas e as reveladas a ele; outra entrada responde 404, como se
+  não existisse. As notas do mestre e a lista de quem vê saem só para o
+  mestre (`toEntryView`). O socket avisa `world.changed` sem conteúdo, e cada
+  um pede de novo o que pode ler.
+  A imagem da entrada é um asset da mesma campanha; trocar, tirar a imagem
+  ou excluir a entrada só desliga o asset, como no bestiário (a spec previa
+  apagá-lo; o arquivo fica, com UUID novo a cada upload).
 
 ### Rolagem e feed ao vivo
 
