@@ -82,6 +82,9 @@ parameter properties. Os imports levam a extensão `.ts`.
   essa leitura numa criatura do bestiário (NPC escrito na ficha oficial).
 - `validation.ts`: validação da ficha e do statblock, usada pelo formulário
   (feedback por campo) e pelo servidor (o que vale).
+- `world.ts`: entradas do mundo (NPC, local, quest, diário): validação,
+  quem vê cada uma (`canViewEntry`), o que cada papel recebe
+  (`toEntryView`, sem as notas do mestre para o jogador) e a ordem da lista.
 - `invite.ts`, `role.ts`: código de convite e papéis (`master`, `player`).
 - `invite-link.ts`: caminho e textos do convite (`invitePath`,
   `invitePreviewText`), link do WhatsApp, destino de retorno do login
