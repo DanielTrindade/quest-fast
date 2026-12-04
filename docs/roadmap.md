@@ -350,7 +350,7 @@ PRs empilhados:
    invocação sai pela concentração (no combate e pela ficha), pela duração e
    no fim do combate, passando a vez se for dela, e o feed conta a entrada e a
    saída.
-4. **Na tela — em revisão.** Na Mesa, o jogador escolhe em "Agir com" entre
+4. **Na tela — entregue.** Na Mesa, o jogador escolhe em "Agir com" entre
    o personagem e as criaturas que controla, age com cada uma, dispensa a
    invocação e invoca pela ficha simples ("Invocar"); o painel avisa a vez de
    uma delas. O mestre entrega e retoma o controle em "Controlado por" e, no
@@ -398,17 +398,22 @@ mockups na [#88](https://github.com/DanielTrindade/quest-fast/issues/88).
 
 ### Fase 3 — mundo
 
-NPCs, locais, quests e diários no mesmo lugar da mesa.
+NPCs, locais, quests e diários no mesmo lugar da mesa. Só o mestre escreve;
+cada entrada é pública, privada ou revelada a alguns jogadores, com notas do
+mestre que nunca chegam ao jogador e uma imagem opcional. Spec em
+[`history/2026-12-04-world.md`](history/2026-12-04-world.md), sobre os
+requisitos `world-entries` de
+[`history/2026-09-04-mvp-campaign-management.md`](history/2026-09-04-mvp-campaign-management.md).
+Entrega em quatro PRs empilhados:
 
-- `WorldEntry` com corpo em markdown (renderização sanitizada).
-- Tipos NPC, Local, Quest e Diário; status de quest e data da sessão.
-- Visibilidade pública ou privada, filtrada no servidor.
-- Teste: entrada privada não aparece para jogador nem na listagem nem no
-  detalhe.
-
-Requisitos em
-[`history/2026-09-04-mvp-campaign-management.md`](history/2026-09-04-mvp-campaign-management.md),
-seção `world-entries`.
+1. **Regras — em revisão.** Tipos, validação da entrada, quem vê cada uma,
+   o que o jogador recebe (sem notas do mestre nem a lista de quem vê) e a
+   ordem da lista, com o diário em ordem cronológica.
+2. **Servidor.** Tabelas, rotas só do mestre para escrever, 404 para a entrada
+   que o jogador não vê e aviso `world.changed` sem conteúdo.
+3. **Componentes.** Markdown seguro, lista, detalhe e o diálogo do mestre no
+   Storybook.
+4. **Tela.** Rota Mundo, seed com NPC e quest.
 
 ### Fechamento do MVP
 

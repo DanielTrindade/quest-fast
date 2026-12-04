@@ -526,7 +526,13 @@ export type SocketMessage =
   /** A new message of the table chat, to every member. */
   | { type: 'chat.message'; message: ChatMessageView }
   /** A chat message was removed: its text is never sent again. */
-  | { type: 'chat.removed'; messageId: string };
+  | { type: 'chat.removed'; messageId: string }
+  /**
+   * An entry of the world was created, changed or deleted. A hint with no
+   * data, to every member: the client asks the server again, which filters
+   * what each one may read.
+   */
+  | { type: 'world.changed' };
 
 /**
  * What the client may send over the socket: the position of the token it is
