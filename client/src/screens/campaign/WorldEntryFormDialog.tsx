@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import type { WorldEntryInput, WorldEntryType, WorldEntryView } from '@quest-fast/shared';
 import { Dialog } from '../../components/Dialog';
-import { WorldEntryForm, type WorldEntryFormHandle, type WorldPlayer } from '../../components/WorldEntryForm';
+import { WorldEntryForm, type PlayersStatus, type WorldEntryFormHandle, type WorldPlayer } from '../../components/WorldEntryForm';
 import { dialogWide } from '../../components/layout-styles';
 import { api } from '../../lib/api';
 import { errorMessage } from './campaign-screen';
@@ -12,11 +12,13 @@ import { errorMessage } from './campaign-screen';
  * fields, the validation and the discard guard; Radix close attempts go
  * through it.
  */
-export function WorldEntryFormDialog({ campaignId, entry, type, players, onClose, onSaved }: {
+export function WorldEntryFormDialog({ campaignId, entry, type, players, playersStatus, onRetryPlayers, onClose, onSaved }: {
   campaignId: string;
   entry: WorldEntryView | null;
   type: WorldEntryType;
   players: WorldPlayer[];
+  playersStatus: PlayersStatus;
+  onRetryPlayers: () => void;
   onClose: () => void;
   onSaved: (saved: WorldEntryView) => void;
 }) {
@@ -43,6 +45,8 @@ export function WorldEntryFormDialog({ campaignId, entry, type, players, onClose
         entry={entry}
         type={type}
         players={players}
+        playersStatus={playersStatus}
+        onRetryPlayers={onRetryPlayers}
         pending={save.isPending}
         submitError={save.isError ? errorMessage(save.error) : undefined}
         onSubmit={(input) => save.mutate(input)}

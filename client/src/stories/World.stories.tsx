@@ -256,3 +256,22 @@ export const FormSalvando: MarkdownStory = {
   name: 'Formulário: salvando, com erro',
   render: () => <FormFrame entry={gorvan} pending submitError="Não foi possível salvar. Tente de novo." />,
 };
+
+const onRetryPlayers = fn();
+const onSubmitBlocked = fn();
+export const FormJogadoresErro: MarkdownStory = {
+  name: 'Formulário: jogadores não carregaram',
+  render: () => (
+    <FormFrame entry={handout} players={[]} playersStatus="error" onRetryPlayers={onRetryPlayers} onSubmit={onSubmitBlocked} />
+  ),
+  play: async ({ canvasElement }) => {
+    const [region] = regions(canvasElement);
+    const form = within(region);
+    await expect(form.getByText('Não foi possível carregar os jogadores da campanha.')).toBeVisible();
+    await userEvent.click(form.getByRole('button', { name: 'Tentar novamente' }));
+    await expect(onRetryPlayers).toHaveBeenCalled();
+    await userEvent.click(form.getByRole('button', { name: 'Salvar alterações' }));
+    await expect(onSubmitBlocked).not.toHaveBeenCalled();
+    region.querySelector('[data-slot="page"]')?.scrollTo(0, 0);
+  },
+};

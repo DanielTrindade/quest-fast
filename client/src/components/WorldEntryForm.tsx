@@ -22,6 +22,11 @@ import { segmentedGroup, segmentedRadio } from './ui/segmented';
 
 export type WorldPlayer = { userId: string; name: string };
 
+/** Whether the players of the campaign arrived: only then is an empty list "no players". */
+export type PlayersStatus = 'ready' | 'loading' | 'error';
+
+const PLAYERS_MISSING = 'Os jogadores da campanha não carregaram. Tente de novo antes de salvar.';
+
 type Upload = (file: File) => Promise<{ id: string; url: string }>;
 
 const VISIBILITY_HINTS: Record<WorldVisibility, string> = {
@@ -146,12 +151,23 @@ function ImagePicker({ assetId, initialUrl, upload, onChange, onBusy }: {
   );
 }
 
-function ViewerPicker({ players, viewerIds, invalid, onChange }: {
+function ViewerPicker({ players, status, onRetry, viewerIds, invalid, onChange }: {
   players: WorldPlayer[];
+  status: PlayersStatus;
+  onRetry?: () => void;
   viewerIds: string[];
   invalid: boolean;
   onChange: (viewerIds: string[]) => void;
 }) {
+  if (status === 'loading') return <p role="status" className="m-0 text-small text-text-secondary">Carregando os jogadores…</p>;
+  if (status === 'error') {
+    return (
+      <div className="grid justify-items-start gap-2">
+        <p role="alert" className="m-0 text-small text-danger-text">Não foi possível carregar os jogadores da campanha.</p>
+        {onRetry && <Button variant="secondary" type="button" onClick={onRetry}>Tentar novamente</Button>}
+      </div>
+    );
+  }
   if (players.length === 0) return <p className="m-0 text-small text-text-secondary">Ainda não há jogadores na campanha.</p>;
   const chosen = new Set(viewerIds);
   return (
@@ -174,11 +190,13 @@ function ViewerPicker({ players, viewerIds, invalid, onChange }: {
   );
 }
 
-function VisibilityFields({ state, edit, errors, players }: {
+function VisibilityFields({ state, edit, errors, players, playersStatus, onRetryPlayers }: {
   state: FormState;
   edit: Edit;
   errors: WorldEntryFieldErrors;
   players: WorldPlayer[];
+  playersStatus: PlayersStatus;
+  onRetryPlayers?: () => void;
 }) {
   const id = useId();
   return (
@@ -199,7 +217,7 @@ function VisibilityFields({ state, edit, errors, players }: {
       </div>
       <p className={legendNote}>{VISIBILITY_HINTS[state.visibility]}</p>
       {state.visibility === 'some' && (
-        <ViewerPicker players={players} viewerIds={state.viewerIds} invalid={Boolean(errors.viewerIds)}
+        <ViewerPicker players={players} status={playersStatus} onRetry={onRetryPlayers} viewerIds={state.viewerIds} invalid={Boolean(errors.viewerIds)}
           onChange={(viewerIds) => edit('viewerIds', viewerIds)} />
       )}
       {errors.viewerIds && <p role="alert" className="m-0 text-small text-danger-text">{errors.viewerIds}</p>}
@@ -216,12 +234,18 @@ export type WorldEntryFormHandle = { requestClose: () => void };
  * entry to `onSubmit`. The type is chosen only on creation. A new entry starts
  * private, so nothing reaches the table before the master decides.
  */
-export function WorldEntryForm({ entry, type = 'npc', players, onSubmit, onRequestClose, pending = false, submitError, ref, uploadImage }: {
+export function WorldEntryForm({ entry, type = 'npc', players, playersStatus = 'ready', onRetryPlayers, onSubmit, onRequestClose, pending = false, submitError, ref, uploadImage }: {
   entry: WorldEntryView | null;
   /** The type a new entry starts with: the tab it was created from. */
   type?: WorldEntryType;
   /** The players of the campaign, who may be shown a `some` entry. */
   players: WorldPlayer[];
+  /**
+   * Until the players arrive, "Alguns jogadores" cannot be saved: an empty
+   * list would make the entry private without the master choosing it.
+   */
+  playersStatus?: PlayersStatus;
+  onRetryPlayers?: () => void;
   onSubmit: (input: WorldEntryInput) => void;
   onRequestClose: () => void;
   pending?: boolean;
@@ -254,8 +278,9 @@ export function WorldEntryForm({ entry, type = 'npc', players, onSubmit, onReque
     // An image still on its way would be saved as the old one.
     if (uploading) return;
     const result = parseWorldEntry(toInput(state));
-    if ('errors' in result) {
-      setErrors(result.errors);
+    const missingPlayers = state.visibility === 'some' && playersStatus !== 'ready';
+    if ('errors' in result || missingPlayers) {
+      setErrors({ ...('errors' in result ? result.errors : {}), ...(missingPlayers ? { viewerIds: PLAYERS_MISSING } : {}) });
       setRejectedSubmits((count) => count + 1);
       return;
     }
@@ -298,7 +323,8 @@ export function WorldEntryForm({ entry, type = 'npc', players, onSubmit, onReque
           onChange={(event) => edit('gmNotes', event.target.value)} />
       </fieldset>
 
-      <VisibilityFields state={state} edit={edit} errors={errors} players={players} />
+      <VisibilityFields state={state} edit={edit} errors={errors} players={players} playersStatus={playersStatus}
+        onRetryPlayers={onRetryPlayers} />
 
       <FormFooter
         error={submitError}

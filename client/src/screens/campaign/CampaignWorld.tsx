@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Compass } from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { WorldEntryType, WorldEntryView } from '@quest-fast/shared';
@@ -75,6 +75,28 @@ export function CampaignWorld({ campaignId }: { campaignId: string }) {
   const [type, setType] = useState<WorldEntryType>('npc');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
+  const listRef = useRef<HTMLElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
+  // On a phone the entry takes the list's place: the focus has to follow it
+  // there and back, or it falls to the page with the hidden button.
+  const returnTo = useRef<string | null>(null);
+  useEffect(() => {
+    if (selectedId) {
+      // `offsetParent` is null while the button is hidden: the side-by-side layout keeps the focus on the list.
+      if (backRef.current?.offsetParent) backRef.current.focus();
+      return;
+    }
+    const id = returnTo.current;
+    returnTo.current = null;
+    if (!id) return;
+    const row = listRef.current?.querySelector<HTMLElement>(`[data-entry-id="${CSS.escape(id)}"]`);
+    // The entry may be gone (deleted, hidden): the list itself takes the focus.
+    (row ?? listRef.current)?.focus();
+  }, [selectedId]);
+  const backToList = () => {
+    returnTo.current = selectedId;
+    setSelectedId(null);
+  };
 
   const entries = useQuery({ queryKey: worldKey(campaignId), queryFn: () => api.worldEntries(campaignId) });
   const members = useQuery({
@@ -85,6 +107,7 @@ export function CampaignWorld({ campaignId }: { campaignId: string }) {
   const players = (members.data?.members ?? [])
     .filter((member) => member.role === 'player')
     .map((member) => ({ userId: member.userId, name: member.name }));
+  const playersStatus = members.isError ? 'error' : members.isSuccess ? 'ready' : 'loading';
   const viewerNames = Object.fromEntries(players.map((player) => [player.userId, player.name]));
 
   const saved = (entry: WorldEntryView) => {
@@ -98,7 +121,7 @@ export function CampaignWorld({ campaignId }: { campaignId: string }) {
   return (
     <CampaignPage campaign={campaign} title="Mundo">
       <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
-        <section aria-label="Entradas do mundo" className={cn('min-w-0', selectedId && 'max-lg:hidden')}>
+        <section ref={listRef} tabIndex={-1} aria-label="Entradas do mundo" className={cn('min-w-0', selectedId && 'max-lg:hidden')}>
           {entries.isPending ? (
             <Skeleton shape="panel" label="Carregando o mundo…" />
           ) : entries.isError ? (
@@ -118,11 +141,11 @@ export function CampaignWorld({ campaignId }: { campaignId: string }) {
         <Surface className={cn('grid min-w-0 gap-4', !selectedId && 'max-lg:hidden')}>
           {selectedId ? (
             <>
-              <Button variant="ghost" type="button" className="justify-self-start lg:hidden" onClick={() => setSelectedId(null)}>
+              <Button ref={backRef} variant="ghost" type="button" className="justify-self-start lg:hidden" onClick={backToList}>
                 <ArrowLeft size={18} aria-hidden="true" /> Voltar à lista
               </Button>
               <EntryPanel campaignId={campaignId} entryId={selectedId} isMaster={isMaster} viewerNames={viewerNames}
-                onEdit={(entry) => setEditing({ entry, type: entry.type })} onDeleted={() => setSelectedId(null)} />
+                onEdit={(entry) => setEditing({ entry, type: entry.type })} onDeleted={backToList} />
             </>
           ) : (
             <EmptyState icon={Compass} title="Escolha uma entrada"
@@ -133,6 +156,7 @@ export function CampaignWorld({ campaignId }: { campaignId: string }) {
 
       {editing && (
         <WorldEntryFormDialog campaignId={campaignId} entry={editing.entry} type={editing.type} players={players}
+          playersStatus={playersStatus} onRetryPlayers={() => void members.refetch()}
           onClose={() => setEditing(null)} onSaved={saved} />
       )}
     </CampaignPage>
