@@ -409,12 +409,14 @@ Entrega em quatro PRs empilhados:
 1. **Regras — entregue.** Tipos, validação da entrada, quem vê cada uma,
    o que o jogador recebe (sem notas do mestre nem a lista de quem vê) e a
    ordem da lista, com o diário em ordem cronológica.
-2. **Servidor — em revisão.** Tabelas `world_entries` e
+2. **Servidor — entregue.** Tabelas `world_entries` e
    `world_entry_viewers`, rotas em `/api/campaigns/:id/world` (só o mestre
    escreve; o jogador recebe 404 para a entrada que não vê), limite de 500
    entradas por campanha, quem sai da campanha deixa de ver o que foi
    revelado a ele e aviso `world.changed` sem conteúdo.
-3. **Componentes.** Markdown seguro, lista, detalhe e o diálogo do mestre no
+3. **Componentes — em revisão.** `Markdown` (HTML vira texto, links só
+   http, https e mailto, imagem no texto vira link), `WorldEntryList`,
+   `WorldEntryDetail`, `WorldEntryForm` e `WorldVisibilityBadge` no
    Storybook.
 4. **Tela.** Rota Mundo, seed com NPC e quest.
 
