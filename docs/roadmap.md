@@ -409,7 +409,7 @@ Entrega em quatro PRs empilhados:
 1. **Regras — entregue.** Tipos, validação da entrada, quem vê cada uma,
    o que o jogador recebe (sem notas do mestre nem a lista de quem vê) e a
    ordem da lista, com o diário em ordem cronológica.
-2. **Servidor — em revisão.** Tabelas `world_entries` e
+2. **Servidor — entregue.** Tabelas `world_entries` e
    `world_entry_viewers`, rotas em `/api/campaigns/:id/world` (só o mestre
    escreve; o jogador recebe 404 para a entrada que não vê), limite de 500
    entradas por campanha, quem sai da campanha deixa de ver o que foi
