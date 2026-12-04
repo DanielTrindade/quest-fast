@@ -15,6 +15,7 @@ import { CampaignWorkspace } from './screens/CampaignWorkspace';
 import { CampaignOverview } from './screens/campaign/CampaignOverview';
 import { CampaignPlayers } from './screens/campaign/CampaignPlayers';
 import { CampaignPrep } from './screens/campaign/CampaignPrep';
+import { CampaignWorld } from './screens/campaign/CampaignWorld';
 import { CampaignTable } from './screens/campaign/CampaignTable';
 import { Campaigns } from './screens/Campaigns';
 import { Invite } from './screens/Invite';
@@ -158,6 +159,15 @@ const campaignPrepRoute = createRoute({
   },
 });
 
+const campaignWorldRoute = createRoute({
+  getParentRoute: () => campaignRoute,
+  path: 'world',
+  component: function CampaignWorldScreen() {
+    const { campaignId } = campaignRoute.useParams();
+    return <CampaignWorld campaignId={campaignId} />;
+  },
+});
+
 const campaignPlayersRoute = createRoute({
   getParentRoute: () => campaignRoute,
   path: 'players',
@@ -174,7 +184,7 @@ const routeTree = rootRoute.addChildren([
   authenticatedRoute.addChildren([
     campaignsRoute,
     myCharactersRoute,
-    campaignRoute.addChildren([campaignOverviewRoute, campaignTableRoute, campaignPrepRoute, campaignPlayersRoute]),
+    campaignRoute.addChildren([campaignOverviewRoute, campaignTableRoute, campaignPrepRoute, campaignWorldRoute, campaignPlayersRoute]),
   ]),
 ]);
 

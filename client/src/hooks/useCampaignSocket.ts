@@ -8,6 +8,7 @@ import { mergeEncounter, removeEncounter } from '../lib/combat-cache';
 import { mergeFeedEvent } from '../lib/feed-cache';
 import { closeScene, mergeScene, scenesKey } from '../lib/scene-cache';
 import { createMotionStore, type TokenMotionSource } from '../lib/token-motion';
+import { worldEntryKey, worldKey } from '../lib/world-cache';
 
 export type { SocketStatus } from '../lib/campaign-socket';
 
@@ -95,6 +96,9 @@ export function useCampaignSocket(campaignId: string, enabled: boolean): { statu
         queryClient.invalidateQueries({ queryKey: ['character', campaignId] });
         // The map may have opened, closed or changed meanwhile.
         queryClient.invalidateQueries({ queryKey: scenesKey(campaignId) });
+        // An entry may have been written, revealed or hidden meanwhile.
+        queryClient.invalidateQueries({ queryKey: worldKey(campaignId) });
+        queryClient.invalidateQueries({ queryKey: worldEntryKey(campaignId) });
       },
       // Asking again turns the lost membership into the campaign's 404, which
       // the screen shows; that also switches this socket off.
@@ -117,6 +121,10 @@ export function useCampaignSocket(campaignId: string, enabled: boolean): { statu
           void queryClient.invalidateQueries({ queryKey: ['characters', campaignId] });
           void queryClient.invalidateQueries({ queryKey: ['character', campaignId] });
           void queryClient.invalidateQueries({ queryKey: ['my-characters'] });
+        } else if (message.type === 'world.changed') {
+          // Only a hint: the server filters what each one reads when asked again.
+          void queryClient.invalidateQueries({ queryKey: worldKey(campaignId) });
+          void queryClient.invalidateQueries({ queryKey: worldEntryKey(campaignId) });
         }
       },
     });

@@ -1,4 +1,4 @@
-import { Books, House, MapTrifold, Sword, UserCircle, UserPlus } from '@phosphor-icons/react';
+import { Books, Compass, House, MapTrifold, Sword, UserCircle, UserPlus } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
 import { Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { AppShell, type NavItem } from '../components/AppShell';
@@ -15,6 +15,7 @@ function navigation(campaignId: string, isMaster: boolean, round: number | undef
     { id: 'overview', label: 'Visão geral', shortLabel: 'Início', href: base, icon: House, group: 'Mesa' },
     { id: 'table', label: 'Mesa', href: `${base}/table`, icon: MapTrifold, group: 'Mesa', badge: round ? `Rodada ${round}` : undefined },
     isMaster && { id: 'prep', label: 'Preparo', href: `${base}/prep`, icon: Sword, group: 'Mesa' },
+    { id: 'world', label: 'Mundo', href: `${base}/world`, icon: Compass, group: 'Mesa' },
     { id: 'players', label: 'Jogadores', href: `${base}/players`, icon: UserPlus, group: 'Administração' },
   ];
   return items.filter((item): item is NavItem => item !== false);

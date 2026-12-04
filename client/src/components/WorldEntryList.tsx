@@ -64,7 +64,7 @@ function EntryRow({ entry, master, current, onOpen }: {
   onOpen: (entryId: string) => void;
 }) {
   return (
-    <button type="button" aria-current={current ? 'true' : undefined}
+    <button type="button" aria-current={current ? 'true' : undefined} data-entry-id={entry.id}
       className={cn(
         'flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-panel border border-border bg-card px-3 py-2 text-start text-foreground edge-raised transition-[background-color,border-color,transform] duration-(--duration-quick) ease-settle hover:border-border-strong hover:bg-muted motion-safe:active:scale-[0.99]',
         'aria-[current=true]:border-input aria-[current=true]:bg-muted',
