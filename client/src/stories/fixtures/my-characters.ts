@@ -88,3 +88,12 @@ export const party: CharacterSummary[] = [
   { ...partyMember(tobias), id: 'kael', name: 'Kael Sombra', class: 'Patrulheiro', ownerId: 'bruno', ownerName: 'Bruno', hpCurrent: 30, hp: 36, active: true },
   { ...partyMember(hazin), id: 'brisa', name: 'Capitã Brisa', class: 'Guerreira', ownerId: 'carla', ownerName: 'Carla', hpCurrent: 7, hp: 40 },
 ];
+
+/** A character of a campaign the master archived: it reads, it does not play (#197). */
+export const archivedHero: MyCharacter = {
+  ...tobias,
+  id: 'tobias-arquivado',
+  campaignId: 'mesa-de-teste',
+  campaignName: 'Mesa criada por engano',
+  campaignArchivedAt: '2026-12-01T21:00:00.000Z',
+};

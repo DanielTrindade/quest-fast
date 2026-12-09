@@ -4,7 +4,7 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 import type { MyCharacter } from '@quest-fast/shared';
 import { CharacterGallery } from '../components/CharacterGallery';
 import { Button } from '../components/ui/button';
-import { myCharacters, worstCase } from './fixtures/my-characters';
+import { archivedHero, myCharacters, worstCase } from './fixtures/my-characters';
 
 function Gallery({ characters, onOpen, onCreate }: {
   characters: MyCharacter[]; onOpen: (character: MyCharacter) => void; onCreate: () => void;
@@ -55,4 +55,9 @@ export const Um: Story = {
 export const PiorCaso: Story = {
   name: 'Pior caso',
   args: { characters: [worstCase, ...myCharacters] },
+};
+
+export const ComMesaArquivada: Story = {
+  name: 'Com mesa arquivada',
+  args: { characters: [archivedHero, ...myCharacters] },
 };
