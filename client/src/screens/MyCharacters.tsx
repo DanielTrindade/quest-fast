@@ -42,7 +42,7 @@ function ChooseCampaign({ campaigns, onChoose, onCancel }: {
         </SelectField>
         <div className={dialogActions}>
           <ActionButton variant="ghost" onClick={onCancel}>Cancelar</ActionButton>
-          <ActionButton type="submit">Continuar</ActionButton>
+          <ActionButton type="submit" disabled={!campaignId}>Continuar</ActionButton>
         </div>
       </form>
     </Dialog>
@@ -160,10 +160,12 @@ export function MyCharacters({ currentUserId }: { currentUserId: string }) {
   });
 
   const list = characters.data?.characters ?? [];
-  const joined = campaigns.data?.campaigns ?? [];
+  // A new sheet only goes to a campaign that still writes.
+  const joined = (campaigns.data?.campaigns ?? []).filter((campaign) => campaign.archivedAt === null);
   const startCreating = () => setChoosing(true);
 
-  const actions = (character: MyCharacter) => character.active
+  // A character of an archived campaign is read, not played (#197).
+  const actions = (character: MyCharacter) => character.campaignArchivedAt ? null : character.active
     ? (
       <Button asChild size="sm">
         <Link to="/campaigns/$campaignId/table" params={{ campaignId: character.campaignId }}>
@@ -196,7 +198,7 @@ export function MyCharacters({ currentUserId }: { currentUserId: string }) {
 
       {list.length > 0 && (
         <CharacterGallery characters={list} selectedId={selectedId} onSelect={setSelectedId}
-          onOpen={setViewing} onCreate={startCreating} actions={actions} />
+          onOpen={setViewing} onCreate={joined.length > 0 ? startCreating : undefined} actions={actions} />
       )}
 
       {choosing && (

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
-import type { CombatSessionEvent, RollSessionEvent, SessionEvent, SpellCastPayload, SpellCastSessionEvent, UnknownSessionEvent } from '@quest-fast/shared';
+import type { CampaignArchivePayload, CampaignArchiveSessionEvent, CombatSessionEvent, RollSessionEvent, SessionEvent, SpellCastPayload, SpellCastSessionEvent, UnknownSessionEvent } from '@quest-fast/shared';
 import { FeedEventCard } from '../components/FeedEventCard';
 
 const roll: RollSessionEvent = {
@@ -147,6 +147,9 @@ const castAt = (id: string, payload: Partial<SpellCastPayload>): SpellCastSessio
   payload: { kind: 'spell.cast', characterId: 'lyra', characterName: 'Lyra Ventoclaro', spellName: 'Bênção', spellLevel: 1, circle: 2, concentration: true, ...payload },
 });
 const blessing = castAt('s1', {});
+const archivedBy = (id: string, kind: CampaignArchivePayload['kind']): CampaignArchiveSessionEvent => ({
+  id, campaignId: 'c1', userId: 'u1', userName: 'Lia Martins', secret: false, createdAt: '2026-12-01T21:00:00.000Z', type: kind, payload: { kind },
+});
 const ritualCast = castAt('s2', { spellName: 'Detectar Magia', circle: null });
 
 /** Checks the sentence the first theme frame shows. */
@@ -430,3 +433,5 @@ export const ConjuracaoRitual: Story = {
   args: { event: ritualCast },
   play: reads('Lyra Ventoclaro conjurou Detectar Magia como ritual. Concentrando-se.'),
 };
+export const MesaArquivada: Story = { name: 'Mesa arquivada', args: { event: archivedBy('a1', 'campaign.archived') }, play: reads('Lia Martins arquivou a mesa: agora ela é só leitura.') };
+export const MesaReaberta: Story = { name: 'Mesa reaberta', args: { event: archivedBy('a2', 'campaign.unarchived') }, play: reads('Lia Martins reabriu a mesa.') };

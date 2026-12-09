@@ -424,6 +424,30 @@ Entrega em quatro PRs empilhados:
    em dois passos e atualização ao vivo pelo `world.changed`. O seed ganha
    NPC, quest, uma carta revelada a um jogador, um local privado e um diário.
 
+### Arquivar campanha
+
+A saída para uma campanha criada por engano, ou que terminou (#197): o mestre
+arquiva e a mesa fica somente leitura para todos, até ele reabrir. Spec em
+[`history/2026-12-09-archive-campaign.md`](history/2026-12-09-archive-campaign.md).
+Entrega em três PRs empilhados:
+
+1. **Servidor — entregue.** Coluna `campaigns.archived_at`; arquivar e
+   reabrir, só o mestre, idempotentes, com evento no feed e `campaign.changed`
+   no socket; o `requireCampaignRole` responde 409 a toda escrita numa mesa
+   arquivada, salvo arquivar, reabrir, sair e remover membro; o socket ignora
+   o que o cliente manda; o convite responde 409.
+2. **Componentes — entregue.** `CampaignList` com a seção "Arquivadas (N)"
+   fechada, `ArchivedBanner`, `ArchiveCampaignDialog` e o selo "Mesa
+   arquivada" nos cartões de personagem.
+3. **Telas — entregue.** Campanhas usa a lista nova; a faixa fica no topo de
+   toda tela da campanha, com "Reabrir mesa" para o mestre; "Arquivar mesa"
+   em Jogadores; a ficha abre só para leitura; a aba Ações e os dados da Mesa
+   dizem que nada se joga; o Mundo some com criar, editar e excluir; o feed
+   mostra quem arquivou e reabriu; o seed traz uma mesa arquivada. Diferença
+   da spec: o resto da Mesa (chat, mapa, combate) não esconde os controles;
+   o servidor recusa e a mensagem "Esta mesa está arquivada." aparece onde o
+   erro já aparecia.
+
 ### Fechamento do MVP
 
 - Validação de formulários e tratamento de erros de ponta a ponta.
@@ -438,7 +462,7 @@ entrega: entram no roadmap quando ganharem prioridade e escopo.
 Cada ideia tem uma issue própria, onde escopo e prioridade são discutidos.
 Ordem combinada em 2026-12-09, cada entrega com spec própria:
 
-1. Arquivar campanha (#197).
+1. Arquivar campanha (#197) — entregue.
 2. O mestre durante a sessão: painel do grupo (#185) e a área pré-selecionar
    os alvos (#196).
 3. Campo de batalha: régua (#193), ping e desenho (#195) e, por último,
@@ -468,10 +492,6 @@ antes de o resumo da #187 depender do feed antigo.
 
 ## Questões em aberto
 
-- **Campanha criada por engano não tem saída.** O mestre não pode sair da
-  própria campanha e não há arquivamento. Quando entrar, a semântica
-  escolhida é arquivamento reversível (`campaigns.archived_at`), não exclusão
-  em cascata (#197).
 - **Retenção do feed:** histórico completo ou últimos N eventos. Decidir
   quando houver volume real (#198).
 

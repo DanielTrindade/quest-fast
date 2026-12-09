@@ -15,12 +15,18 @@ function errorMessage(error: unknown) {
   return error instanceof ApiError ? error.message : 'Algo deu errado. Tente novamente.';
 }
 
+/** In an archived campaign every sheet is only read, wherever it opens (#197). */
+function useSheetContext(campaignId: string, requested: SheetContext, open: boolean): SheetContext {
+  const campaign = useQuery({ queryKey: ['campaign', campaignId], queryFn: () => api.campaign(campaignId), enabled: open });
+  return campaign.data?.archivedAt ? 'read' : requested;
+}
+
 export function CharacterSheetDialog({
   campaignId,
   characterId,
   currentUserId,
   isMaster,
-  context = 'table',
+  context: requested = 'table',
   open,
   onOpenChange,
   onEdit,
@@ -47,6 +53,7 @@ export function CharacterSheetDialog({
     enabled: open,
   });
   const character = sheet.data?.character;
+  const context = useSheetContext(campaignId, requested, open);
 
   const queryClient = useQueryClient();
   // At the Mesa, the modifiers in the bar go with the sheet's rolls too.

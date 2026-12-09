@@ -7,7 +7,7 @@ import { Button } from '../components/ui/button';
 import { archivedHero, myCharacters, worstCase } from './fixtures/my-characters';
 
 function Gallery({ characters, onOpen, onCreate }: {
-  characters: MyCharacter[]; onOpen: (character: MyCharacter) => void; onCreate: () => void;
+  characters: MyCharacter[]; onOpen: (character: MyCharacter) => void; onCreate?: () => void;
 }) {
   const [selectedId, setSelectedId] = useState(characters[0].id);
   return (
@@ -60,4 +60,13 @@ export const PiorCaso: Story = {
 export const ComMesaArquivada: Story = {
   name: 'Com mesa arquivada',
   args: { characters: [archivedHero, ...myCharacters] },
+};
+
+export const SemMesaAberta: Story = {
+  name: 'Sem mesa aberta para criar',
+  args: { characters: [archivedHero], onCreate: undefined },
+  play: async ({ canvasElement }) => {
+    const [region] = within(canvasElement).getAllByRole('region', { name: /^Tema / });
+    await expect(within(region!).queryByRole('button', { name: /Novo personagem/ })).not.toBeInTheDocument();
+  },
 };

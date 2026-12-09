@@ -1,11 +1,12 @@
 import { Books, Compass, House, MapTrifold, Sword, UserCircle, UserPlus } from '@phosphor-icons/react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { AppShell, type NavItem } from '../components/AppShell';
+import { ArchivedBanner } from '../components/ArchivedBanner';
 import { CampaignSocketChannel, CampaignSocketStatus, useCampaignSocket } from '../hooks/useCampaignSocket';
 import { ChatSessionProvider } from '../hooks/ChatSessionProvider';
 import { useStoredFlag } from '../hooks/useStoredFlag';
-import { api } from '../lib/api';
+import { ApiError, api } from '../lib/api';
 import { encountersQuery } from '../lib/combat-cache';
 import { useSignOut } from '../hooks/useSignOut';
 
@@ -44,6 +45,15 @@ export function CampaignWorkspace({ campaignId, user }: {
   // connection retrying behind it.
   const { status: socketStatus, channel } = useCampaignSocket(campaignId, campaign.isSuccess);
   const encounters = useQuery(encountersQuery(campaignId));
+  const queryClient = useQueryClient();
+  const reopen = useMutation({
+    mutationFn: () => api.unarchiveCampaign(campaignId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['campaign', campaignId] });
+      void queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      void queryClient.invalidateQueries({ queryKey: ['my-characters'] });
+    },
+  });
   const activeFight = encounters.data?.encounters.find((fight) => fight.status === 'active');
   const items = navigation(campaignId, campaign.data?.role === 'master', activeFight?.round);
   const activeItem = items.find((item) => item.href === pathname)?.id ?? '';
@@ -66,6 +76,13 @@ export function CampaignWorkspace({ campaignId, user }: {
       <CampaignSocketChannel value={channel}>
         {/* The chat's draft, reply and unread outlive any one screen of the campaign. */}
         <ChatSessionProvider key={campaignId}>
+          {/* Above every screen of the campaign, so no one tries to play in a read-only one (#197). */}
+          {campaign.data?.archivedAt && (
+            <div className="mx-auto mb-6 w-full max-w-[1400px]">
+              <ArchivedBanner isMaster={campaign.data.role === 'master'} onReopen={() => reopen.mutate()} reopening={reopen.isPending}
+                error={reopen.isError ? (reopen.error instanceof ApiError ? reopen.error.message : 'Algo deu errado. Tente novamente.') : undefined} />
+            </div>
+          )}
           <Outlet />
         </ChatSessionProvider>
       </CampaignSocketChannel>

@@ -1,17 +1,16 @@
 import { useState } from 'react';
 import { Plus, SignIn } from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { INVITE_CODE_LENGTH, normalizeInviteCode } from '@quest-fast/shared';
-import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
+import { CampaignList } from '../components/CampaignList';
 import { Dialog } from '../components/Dialog';
 import { EmptyState } from '../components/EmptyState';
 import { Field } from '../components/Field';
 import { Skeleton } from '../components/Skeleton';
 import { Surface } from '../components/Surface';
 import { ApiError, api } from '../lib/api';
-import { formatDate } from '../lib/format';
 import { dialogActions, eyebrow, page, stack } from '../components/layout-styles';
 import { cn } from '../lib/utils';
 
@@ -163,6 +162,7 @@ function JoinByCode() {
 }
 
 export function Campaigns() {
+  const navigate = useNavigate();
   const campaigns = useQuery({ queryKey: ['campaigns'], queryFn: api.campaigns });
 
   return (
@@ -210,29 +210,7 @@ export function Campaigns() {
       )}
 
       {campaigns.isSuccess && campaigns.data.campaigns.length > 0 && (
-        <ul className={cn(stack, 'list-none p-0')}>
-          {campaigns.data.campaigns.map((campaign) => (
-            <li key={campaign.id}>
-              {/* The whole card is the target: a link inside a surface makes
-                  the surface look clickable while only the text is. */}
-              <Link
-                to="/campaigns/$campaignId"
-                params={{ campaignId: campaign.id }}
-                className="grid min-w-0 gap-1 rounded-panel border border-border bg-card p-4 text-foreground no-underline edge-raised transition-[background-color,border-color,transform] duration-(--duration-quick) ease-settle hover:border-border-strong hover:bg-muted motion-safe:active:scale-[0.99]"
-              >
-                <span className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                  <span className="font-display text-h2 font-semibold [overflow-wrap:anywhere]">{campaign.name}</span>
-                  {/* Role and Badge share the same vocabulary, so no mapping. */}
-                  <Badge role={campaign.role} />
-                </span>
-                {campaign.description && (
-                  <span className="line-clamp-2 text-small text-text-secondary">{campaign.description}</span>
-                )}
-                <span className="text-micro text-text-muted">Entrou em {formatDate(campaign.joinedAt)}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <CampaignList campaigns={campaigns.data.campaigns} onNavigate={(href) => { void navigate({ href }); }} />
       )}
     </main>
   );
