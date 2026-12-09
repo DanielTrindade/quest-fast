@@ -435,27 +435,31 @@ Entrega em quatro PRs empilhados:
 Lacunas apontadas no brainstorm de 2026-10-22. Não são compromisso de
 entrega: entram no roadmap quando ganharem prioridade e escopo.
 
+Cada ideia tem uma issue própria, onde escopo e prioridade são discutidos.
+
 - **Mestre:** painel do grupo (CA, PV, percepção passiva, condições e
-  inspiração de todos); handouts revelados a todos ou a alguns jogadores, com
-  visibilidade no servidor; preparação e resumo de sessão (próxima data, notas,
-  resumo a partir do feed); tabelas aleatórias da campanha roladas no feed;
-  distribuição de XP ou marcos e de tesouro.
-- **Jogadores:** gastar espaço de magia ao conjurar; descanso curto e longo
-  assistido, com confirmação a cada passo (sem virar motor de regras); notas
-  privadas do personagem; inventário do grupo.
-- **Campo de batalha (além da fase 4):** régua de distância no padrão 5e;
-  tamanho de criatura ocupando as casas certas; ping e desenho temporário no
-  mapa; a área pré-selecionar os alvos do ataque com vários alvos.
-  (Gabaritos de área entraram pela #113.)
+  inspiração de todos) (#185); handouts revelados a todos ou a alguns
+  jogadores, com visibilidade no servidor (#186); preparação e resumo de
+  sessão (próxima data, notas, resumo a partir do feed) (#187); tabelas
+  aleatórias da campanha roladas no feed (#188); distribuição de XP ou marcos
+  e de tesouro (#189).
+- **Jogadores:** descanso curto e longo assistido, com confirmação a cada
+  passo, sem virar motor de regras (#190); notas privadas do personagem
+  (#191); inventário do grupo (#192). (Gastar espaço de magia ao conjurar
+  entrou pela #110.)
+- **Campo de batalha (além da fase 4):** régua de distância no padrão 5e
+  (#193); tamanho de criatura ocupando as casas certas (#194); ping e desenho
+  temporário no mapa (#195); a área pré-selecionar os alvos do ataque com
+  vários alvos (#196). (Gabaritos de área entraram pela #113.)
 
 ## Questões em aberto
 
 - **Campanha criada por engano não tem saída.** O mestre não pode sair da
   própria campanha e não há arquivamento. Quando entrar, a semântica
   escolhida é arquivamento reversível (`campaigns.archived_at`), não exclusão
-  em cascata.
+  em cascata (#197).
 - **Retenção do feed:** histórico completo ou últimos N eventos. Decidir
-  quando houver volume real.
+  quando houver volume real (#198).
 
 ## Fora de escopo
 
