@@ -34,12 +34,12 @@ function Roster({ characters, selectedId, onSelect, onCreate }: {
           return (
             <button key={character.id} type="button" role="radio" aria-checked={checked} tabIndex={checked ? 0 : -1}
               data-id={character.id} onClick={() => onSelect(character.id)}
-              aria-label={`${character.name}, ${classLine(character)}, ${character.campaignName}`}
+              aria-label={`${character.name}, ${classLine(character)}, ${character.campaignName}${character.campaignArchivedAt ? ', mesa arquivada' : ''}`}
               className={`${row} aria-checked:border-border-strong aria-checked:bg-card aria-checked:edge-raised aria-checked:before:absolute aria-checked:before:inset-y-2 aria-checked:before:left-1 aria-checked:before:w-0.5 aria-checked:before:rounded-full aria-checked:before:bg-accent-text`}>
               <Avatar name={character.name} src={character.avatarUrl ?? undefined} variant="character" />
               <span className="grid min-w-0 flex-1 gap-1">
                 <span className="truncate font-display font-semibold">{character.name}</span>
-                <span className="truncate text-micro text-text-muted">{classLine(character)}, {character.campaignName}</span>
+                <span className="truncate text-micro text-text-muted">{classLine(character)}, {character.campaignName}{character.campaignArchivedAt && ' (arquivada)'}</span>
                 <HpMeter current={character.hpCurrent} max={character.hp} temp={character.hpTemp} className="h-1" />
               </span>
             </button>

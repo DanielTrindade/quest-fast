@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { HeroCard } from '../components/HeroCard';
 import { Button } from '../components/ui/button';
-import { elara, hazin, tobias, worstCase } from './fixtures/my-characters';
+import { archivedHero, elara, hazin, tobias, worstCase } from './fixtures/my-characters';
 
 const meta = {
   title: 'Componentes/HeroCard',
@@ -55,5 +55,15 @@ export const RetratoQuebrado: Story = {
     // The broken image gives way to the token with the initials.
     await waitFor(() => expect(view.queryByRole('img', { name: /^Retrato de / })).toBeNull());
     await expect(view.getAllByRole('img', { name: 'Tobias Pé-de-Vento' })[0]).toBeVisible();
+  },
+};
+
+export const MesaArquivada: Story = {
+  name: 'Mesa arquivada',
+  args: { character: archivedHero },
+  play: async ({ canvasElement }) => {
+    const card = firstTheme(canvasElement);
+    await expect(card.getByText('Mesa arquivada')).toBeVisible();
+    await expect(card.queryByText('Na reserva')).not.toBeInTheDocument();
   },
 };

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { FileText } from '@phosphor-icons/react';
+import { Archive, FileText } from '@phosphor-icons/react';
 import { initiative, passivePerception, type MyCharacter } from '@quest-fast/shared';
 import { signed } from '../lib/5e';
 import { classLine } from '../lib/character-lines';
@@ -13,8 +13,12 @@ import { HpMeter } from './HpMeter';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 
-/** Whether this is the character its owner brings to the campaign's table. */
-export function ActiveBadge({ active }: { active: boolean }) {
+/**
+ * Whether this is the character its owner brings to the campaign's table; in
+ * an archived campaign, only that the campaign is archived (#197).
+ */
+export function ActiveBadge({ active, archived = false }: { active: boolean; archived?: boolean }) {
+  if (archived) return <Badge variant="secondary"><Archive weight="regular" aria-hidden="true" />Mesa arquivada</Badge>;
   return active
     ? <Badge variant="accent">Ativo na mesa</Badge>
     : <Badge variant="secondary">Na reserva</Badge>;
@@ -76,7 +80,7 @@ export function HeroCard({ character, onOpen, actions }: {
 
         <p className="m-0 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-t border-border pt-3 text-small text-text-secondary">
           Joga em <b className="font-semibold text-foreground [overflow-wrap:anywhere]">{character.campaignName}</b>
-          <ActiveBadge active={character.active} />
+          <ActiveBadge active={character.active} archived={character.campaignArchivedAt !== null} />
         </p>
 
         <div className="flex flex-wrap gap-2">

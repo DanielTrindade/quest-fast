@@ -110,7 +110,7 @@ export function CharacterShowcase({ character, onOpen, actions }: {
           <footer className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3 border-t border-border pt-4">
             <p className="m-0 flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-small text-text-secondary">
               Joga em <b className="font-semibold text-foreground [overflow-wrap:anywhere]">{character.campaignName}</b>
-              <ActiveBadge active={character.active} />
+              <ActiveBadge active={character.active} archived={character.campaignArchivedAt !== null} />
             </p>
             <div className="flex flex-wrap gap-2">
               <Button variant="secondary" size="sm" onClick={onOpen}>
