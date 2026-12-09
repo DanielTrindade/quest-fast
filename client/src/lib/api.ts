@@ -3,6 +3,7 @@ import type {
   CastSpellResponse,
   AssetUploadResponse,
   AvatarCrop,
+  CampaignArchiveResponse,
   CampaignDetail,
   CampaignJoin,
   CampaignsResponse,
@@ -185,6 +186,9 @@ export const api = {
     request<{ inviteCode: string }>(`/api/campaigns/${campaignId}/invite`, { method: 'POST' }),
 
   members: (id: string) => request<MembersResponse>(`/api/campaigns/${id}/members`),
+
+  archiveCampaign: (id: string) => request<CampaignArchiveResponse>(`/api/campaigns/${id}/archive`, { method: 'POST' }),
+  unarchiveCampaign: (id: string) => request<CampaignArchiveResponse>(`/api/campaigns/${id}/unarchive`, { method: 'POST' }),
 
   leaveCampaign: (id: string) => request<void>(`/api/campaigns/${id}/members/me`, { method: 'DELETE' }),
 

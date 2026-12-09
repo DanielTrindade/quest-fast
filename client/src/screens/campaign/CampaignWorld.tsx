@@ -19,10 +19,11 @@ const LIST = 'list';
 
 type Editing = { entry: WorldEntryView | null; type: WorldEntryType } | null;
 
-function EntryPanel({ campaignId, entryId, isMaster, viewerNames, onEdit, onDeleted }: {
+function EntryPanel({ campaignId, entryId, writable, viewerNames, onEdit, onDeleted }: {
   campaignId: string;
   entryId: string;
-  isMaster: boolean;
+  /** The master in a campaign that still writes; archived, the master reads like everyone (#197). */
+  writable: boolean;
   viewerNames: Record<string, string>;
   onEdit: (entry: WorldEntryView) => void;
   onDeleted: () => void;
@@ -61,8 +62,8 @@ function EntryPanel({ campaignId, entryId, isMaster, viewerNames, onEdit, onDele
       key={view.id}
       entry={view}
       viewerNames={viewerNames}
-      onEdit={isMaster ? () => onEdit(view) : undefined}
-      onDelete={isMaster ? () => remove.mutate() : undefined}
+      onEdit={writable ? () => onEdit(view) : undefined}
+      onDelete={writable ? () => remove.mutate() : undefined}
       deleting={remove.isPending}
       deleteError={remove.isError ? errorMessage(remove.error) : undefined}
     />
@@ -75,7 +76,7 @@ function EntryPanel({ campaignId, entryId, isMaster, viewerNames, onEdit, onDele
  * the open entry takes the place of the list, with a way back.
  */
 export function CampaignWorld({ campaignId }: { campaignId: string }) {
-  const { campaign, isMaster } = useCampaignScreen(campaignId);
+  const { campaign, isMaster, masterWrites } = useCampaignScreen(campaignId);
   const queryClient = useQueryClient();
   const [type, setType] = useState<WorldEntryType>('npc');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -142,7 +143,7 @@ export function CampaignWorld({ campaignId }: { campaignId: string }) {
               type={type}
               onTypeChange={setType}
               onOpen={setSelectedId}
-              onCreate={isMaster ? (next) => setEditing({ entry: null, type: next }) : undefined}
+              onCreate={masterWrites ? (next) => setEditing({ entry: null, type: next }) : undefined}
               selectedId={selectedId ?? undefined}
             />
           )}
@@ -154,7 +155,7 @@ export function CampaignWorld({ campaignId }: { campaignId: string }) {
               <Button ref={backRef} variant="ghost" type="button" className="justify-self-start lg:hidden" onClick={backToList}>
                 <ArrowLeft size={18} aria-hidden="true" /> Voltar à lista
               </Button>
-              <EntryPanel campaignId={campaignId} entryId={selectedId} isMaster={isMaster} viewerNames={viewerNames}
+              <EntryPanel campaignId={campaignId} entryId={selectedId} writable={masterWrites} viewerNames={viewerNames}
                 onEdit={(entry) => setEditing({ entry, type: entry.type })} onDeleted={afterDelete} />
             </>
           ) : (

@@ -160,10 +160,12 @@ export function MyCharacters({ currentUserId }: { currentUserId: string }) {
   });
 
   const list = characters.data?.characters ?? [];
-  const joined = campaigns.data?.campaigns ?? [];
+  // A new sheet only goes to a campaign that still writes.
+  const joined = (campaigns.data?.campaigns ?? []).filter((campaign) => campaign.archivedAt === null);
   const startCreating = () => setChoosing(true);
 
-  const actions = (character: MyCharacter) => character.active
+  // A character of an archived campaign is read, not played (#197).
+  const actions = (character: MyCharacter) => character.campaignArchivedAt ? null : character.active
     ? (
       <Button asChild size="sm">
         <Link to="/campaigns/$campaignId/table" params={{ campaignId: character.campaignId }}>

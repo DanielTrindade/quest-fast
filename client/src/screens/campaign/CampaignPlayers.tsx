@@ -5,6 +5,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { invitePath, type CampaignDetail, type CampaignMember } from '@quest-fast/shared';
 import { Avatar } from '../../components/Avatar';
 import { Badge } from '../../components/Badge';
+import { ArchiveCampaignDialog } from '../../components/ArchiveCampaignDialog';
 import { BannedList } from '../../components/BannedList';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
@@ -135,6 +136,27 @@ function BannedSection({ campaignId }: { campaignId: string }) {
   );
 }
 
+/** The master's way out of a campaign made by mistake, or one that ended (#197). */
+function ArchiveCampaign({ campaignId, campaignName }: { campaignId: string; campaignName: string }) {
+  const [open, setOpen] = useState(false);
+  const queryClient = useQueryClient();
+  const archive = useMutation({
+    mutationFn: () => api.archiveCampaign(campaignId),
+    onSuccess: () => {
+      setOpen(false);
+      void queryClient.invalidateQueries({ queryKey: ['campaign', campaignId] });
+      void queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      void queryClient.invalidateQueries({ queryKey: ['my-characters'] });
+    },
+  });
+  return (
+    <ArchiveCampaignDialog campaignName={campaignName} open={open}
+      onOpenChange={(next) => { setOpen(next); if (!next) archive.reset(); }}
+      onConfirm={() => archive.mutate()} pending={archive.isPending}
+      error={archive.isError ? errorMessage(archive.error) : undefined} />
+  );
+}
+
 /**
  * The master's invite, as the subject of the screen. The card image is the
  * one the server renders for link previews; a new code changes its address.
@@ -154,12 +176,21 @@ function Invite({ campaignId, campaign }: { campaignId: string; campaign: Campai
   );
 }
 
+/** The master archives the campaign; a player leaves it. Nothing while it loads. */
+function PlayersActions({ campaignId }: { campaignId: string }) {
+  const { campaign, isMaster, masterWrites } = useCampaignScreen(campaignId);
+  if (!campaign.data) return null;
+  if (!isMaster) return <LeaveCampaign campaignId={campaignId} />;
+  return masterWrites ? <ArchiveCampaign campaignId={campaignId} campaignName={campaign.data.name} /> : null;
+}
+
 /** Who is at the table, the invite and, for the master, who was removed. */
 export function CampaignPlayers({ campaignId }: { campaignId: string }) {
   const queryClient = useQueryClient();
   const notify = useNotify();
-  const { campaign, isMaster } = useCampaignScreen(campaignId);
-  const inviteCode = campaign.data?.role === 'master' ? campaign.data.inviteCode : null;
+  const { campaign, isMaster, masterWrites } = useCampaignScreen(campaignId);
+  // An archived campaign takes no one in: its invite would only answer 409.
+  const inviteCode = masterWrites ? campaign.data?.inviteCode ?? null : null;
   const members = useQuery({
     queryKey: ['members', campaignId],
     queryFn: () => api.members(campaignId),
@@ -175,7 +206,7 @@ export function CampaignPlayers({ campaignId }: { campaignId: string }) {
     <CampaignPage
       campaign={campaign}
       title="Jogadores"
-      actions={campaign.isPending || isMaster ? null : <LeaveCampaign campaignId={campaignId} />}
+      actions={<PlayersActions campaignId={campaignId} />}
     >
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-6 @min-[1000px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         {campaign.data && inviteCode && <Invite campaignId={campaignId} campaign={{ ...campaign.data, inviteCode }} />}
@@ -237,7 +268,7 @@ export function CampaignPlayers({ campaignId }: { campaignId: string }) {
               </ul>
             )}
 
-            {members.isSuccess && members.data.members.length === 1 && isMaster && (
+            {members.isSuccess && members.data.members.length === 1 && masterWrites && (
               <EmptyState
                 title="Falta reunir a mesa"
                 icon={Users}
@@ -247,7 +278,7 @@ export function CampaignPlayers({ campaignId }: { campaignId: string }) {
             )}
           </Surface>
 
-          {isMaster && <BannedSection campaignId={campaignId} />}
+          {masterWrites && <BannedSection campaignId={campaignId} />}
 
           <p className="text-small text-text-muted">
             {isMaster

@@ -121,6 +121,11 @@ export function useCampaignSocket(campaignId: string, enabled: boolean): { statu
           void queryClient.invalidateQueries({ queryKey: ['characters', campaignId] });
           void queryClient.invalidateQueries({ queryKey: ['character', campaignId] });
           void queryClient.invalidateQueries({ queryKey: ['my-characters'] });
+        } else if (message.type === 'campaign.changed') {
+          // Archived or reopened: every screen reads whether it may write from these.
+          void queryClient.invalidateQueries({ queryKey: ['campaign', campaignId] });
+          void queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+          void queryClient.invalidateQueries({ queryKey: ['my-characters'] });
         } else if (message.type === 'world.changed') {
           // Only a hint: the server filters what each one reads when asked again.
           void queryClient.invalidateQueries({ queryKey: worldKey(campaignId) });

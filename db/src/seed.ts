@@ -467,6 +467,23 @@ for (const { viewerIds = [], ...entry } of world) {
   for (const userId of viewerIds) db.insert(worldEntryViewers).values({ entryId: id, userId }).run();
 }
 
+// A second campaign the master archived (#197): it shows in the collapsed
+// "Arquivadas" section and opens read-only, with a player in it.
+const archived = {
+  id: randomUUID(),
+  name: 'Mesa criada por engano',
+  description: 'Arquivada: só leitura até o mestre reabrir.',
+  inviteCode: generateInviteCode(),
+  archivedAt: new Date(),
+};
+db.insert(campaigns).values(archived).run();
+db.insert(campaignMembers)
+  .values({ id: randomUUID(), campaignId: archived.id, userId: master.id, role: 'master' })
+  .run();
+db.insert(campaignMembers)
+  .values({ id: randomUUID(), campaignId: archived.id, userId: players[0].id, role: 'player' })
+  .run();
+
 const session = randomUUID();
 db.insert(sessions)
   .values({
@@ -480,4 +497,5 @@ console.log(`Campaign "${campaign.name}" created with invite code ${campaign.inv
 console.log(`Encounter "Emboscada na estrada" ready to start, with ${bestiary.length} creatures in the bestiary.`);
 if (sceneName) console.log(`Scene "${sceneName}" open to the table, with the wolf under the fog.`);
 console.log(`World with ${world.length} entries: an NPC, a quest, a handout for ${players[0].name}, a private place and a journal.`);
+console.log(`Campaign "${archived.name}" archived, with ${players[0].name} in it.`);
 console.log(`Master session (qf_session cookie): ${session}`);

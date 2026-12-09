@@ -4,7 +4,8 @@ import { InviteButton, InviteDialogHost } from './InviteControls';
 
 /**
  * The master's invite: a button wherever it is useful and the one dialog it
- * opens. Focus returns to whichever button opened it. Nothing for a player.
+ * opens. Focus returns to whichever button opened it. Nothing for a player,
+ * nor in an archived campaign.
  */
 export function useInviteDialog(campaignId: string, campaign: CampaignDetail | undefined) {
   const [open, setOpen] = useState(false);
@@ -13,7 +14,8 @@ export function useInviteDialog(campaignId: string, campaign: CampaignDetail | u
     opener.current = element;
     setOpen(true);
   };
-  const inviteCode = campaign?.role === 'master' ? campaign.inviteCode : null;
+  // An archived campaign takes no one in (#197): no invite to offer.
+  const inviteCode = campaign?.role === 'master' && !campaign.archivedAt ? campaign.inviteCode : null;
   return {
     available: Boolean(inviteCode),
     button: inviteCode ? <InviteButton onClick={openInvite} /> : null,

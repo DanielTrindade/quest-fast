@@ -13,7 +13,7 @@ import { Button } from '../../components/ui/button';
 import { api } from '../../lib/api';
 import { encounterQuery, encountersQuery, mergeEncounter } from '../../lib/combat-cache';
 import { mergeFeedEvent } from '../../lib/feed-cache';
-import { errorMessage } from './campaign-screen';
+import { errorMessage, useCampaignScreen } from './campaign-screen';
 import { CharacterSheetDialog } from './CharacterSheetDialog';
 import { DiceRoller } from './DiceRoller';
 import { fightActions, useEncounterActions } from './encounter-actions';
@@ -278,6 +278,13 @@ export type StagePanelState = {
  * only, filling the column, and folded into a rail when collapsed. Folded,
  * the panel stays mounted (hidden), so the chat's draft and place survive.
  */
+/** What plays at the table; in an archived campaign only a note, the banner above says why (#197). */
+function PlayableOnly({ campaignId, children }: { campaignId: string; children: ReactNode }) {
+  const { archived } = useCampaignScreen(campaignId);
+  if (!archived) return children;
+  return <p className="m-0 text-small text-text-muted">Mesa arquivada: aqui nada se rola nem se joga até o mestre reabrir.</p>;
+}
+
 export function TableActionPanel({ campaignId, isMaster, currentUserId, withFeed, stage, className }: {
   campaignId: string;
   isMaster: boolean;
@@ -321,14 +328,16 @@ export function TableActionPanel({ campaignId, isMaster, currentUserId, withFeed
       fill={staged}
       onCollapse={stage ? () => stage.onCollapsedChange(true) : undefined}
       actions={(
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
-          <TableRollBonusBar />
-          {isMaster
-            ? <MasterPanel campaignId={campaignId} fight={fight} />
-            : <PlayerPanel campaignId={campaignId} currentUserId={currentUserId} fight={fight} player={player} ownCombatant={ownCombatant} />}
-        </div>
+        <PlayableOnly campaignId={campaignId}>
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+            <TableRollBonusBar />
+            {isMaster
+              ? <MasterPanel campaignId={campaignId} fight={fight} />
+              : <PlayerPanel campaignId={campaignId} currentUserId={currentUserId} fight={fight} player={player} ownCombatant={ownCombatant} />}
+          </div>
+        </PlayableOnly>
       )}
-      dice={<DiceRoller campaignId={campaignId} isMaster={isMaster} framed={false} />}
+      dice={<PlayableOnly campaignId={campaignId}><DiceRoller campaignId={campaignId} isMaster={isMaster} framed={false} /></PlayableOnly>}
       feed={withFeed ? <SessionFeed campaignId={campaignId} currentUserId={currentUserId} framed={false} /> : undefined}
       chat={<TableChat campaignId={campaignId} viewerId={currentUserId} isMaster={isMaster} focusRequest={stage?.focusChat} />}
       chatUnread={chatUnread} />

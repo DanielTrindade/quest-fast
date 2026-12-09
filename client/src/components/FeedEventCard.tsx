@@ -1,5 +1,5 @@
-import { DiceFive, EyeSlash, FirstAidKit, FlagCheckered, Ghost, Heartbeat, HeartBreak, Hourglass, Info, Lightning, MagicWand, Skull, Sparkle, Sword } from '@phosphor-icons/react';
-import { COMBAT_EVENT_TYPES, type CombatSessionEvent, type RollPayload, type RollSessionEvent, type SessionEvent, type SpellCastSessionEvent, type UnknownSessionEvent } from '@quest-fast/shared';
+import { Archive, ArrowCounterClockwise, DiceFive, EyeSlash, FirstAidKit, FlagCheckered, Ghost, Heartbeat, HeartBreak, Hourglass, Info, Lightning, MagicWand, Skull, Sparkle, Sword } from '@phosphor-icons/react';
+import { COMBAT_EVENT_TYPES, type CampaignArchiveSessionEvent, type CombatSessionEvent, type RollPayload, type RollSessionEvent, type SessionEvent, type SpellCastSessionEvent, type UnknownSessionEvent } from '@quest-fast/shared';
 import { ABILITY_LABELS, SKILL_LABELS } from '../lib/5e';
 import { attackHeadline, attackOutcome, canRollDamage, damageText, saveTargets, showsAttackRoll, targetOutcome } from '../lib/attack-feed';
 import { combatEventText, type FightPayload } from '../lib/combat-feed';
@@ -199,6 +199,22 @@ function SpellCastEventCard({ event }: { event: SpellCastSessionEvent }) {
   );
 }
 
+/** "Lia Martins arquivou a mesa." or "... reabriu a mesa." (#197) */
+function CampaignArchiveEventCard({ event }: { event: CampaignArchiveSessionEvent }) {
+  const archived = event.type === 'campaign.archived';
+  const Icon = archived ? Archive : ArrowCounterClockwise;
+  return (
+    <>
+      <FeedMeta event={event} />
+      <p className={combat}><Icon size={16} aria-hidden="true" /><span>{event.userName} {archived ? 'arquivou a mesa: agora ela é só leitura.' : 'reabriu a mesa.'}</span></p>
+    </>
+  );
+}
+
+function isCampaignArchiveSessionEvent(event: SessionEvent): event is CampaignArchiveSessionEvent {
+  return event.type === 'campaign.archived' || event.type === 'campaign.unarchived';
+}
+
 function isSpellCastSessionEvent(event: SessionEvent): event is SpellCastSessionEvent {
   return event.type === 'spell.cast';
 }
@@ -227,6 +243,8 @@ export function FeedEventCard({ event, ...actions }: { event: SessionEvent } & D
       ? <CombatEventCard event={event} />
       : isSpellCastSessionEvent(event)
         ? <SpellCastEventCard event={event} />
-        : <UnknownEventCard event={event as UnknownSessionEvent} />;
+        : isCampaignArchiveSessionEvent(event)
+          ? <CampaignArchiveEventCard event={event} />
+          : <UnknownEventCard event={event as UnknownSessionEvent} />;
   return event.secret ? <div className="rounded-control border border-dashed border-input bg-surface-secret px-3 py-2">{content}</div> : <>{content}</>;
 }
