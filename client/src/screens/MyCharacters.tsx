@@ -42,7 +42,7 @@ function ChooseCampaign({ campaigns, onChoose, onCancel }: {
         </SelectField>
         <div className={dialogActions}>
           <ActionButton variant="ghost" onClick={onCancel}>Cancelar</ActionButton>
-          <ActionButton type="submit">Continuar</ActionButton>
+          <ActionButton type="submit" disabled={!campaignId}>Continuar</ActionButton>
         </div>
       </form>
     </Dialog>
@@ -198,7 +198,7 @@ export function MyCharacters({ currentUserId }: { currentUserId: string }) {
 
       {list.length > 0 && (
         <CharacterGallery characters={list} selectedId={selectedId} onSelect={setSelectedId}
-          onOpen={setViewing} onCreate={startCreating} actions={actions} />
+          onOpen={setViewing} onCreate={joined.length > 0 ? startCreating : undefined} actions={actions} />
       )}
 
       {choosing && (

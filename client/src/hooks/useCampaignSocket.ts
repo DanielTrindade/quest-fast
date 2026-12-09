@@ -99,6 +99,10 @@ export function useCampaignSocket(campaignId: string, enabled: boolean): { statu
         // An entry may have been written, revealed or hidden meanwhile.
         queryClient.invalidateQueries({ queryKey: worldKey(campaignId) });
         queryClient.invalidateQueries({ queryKey: worldEntryKey(campaignId) });
+        // The campaign may have been archived or reopened meanwhile (#197).
+        queryClient.invalidateQueries({ queryKey: ['campaign', campaignId] });
+        queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+        queryClient.invalidateQueries({ queryKey: ['my-characters'] });
       },
       // Asking again turns the lost membership into the campaign's 404, which
       // the screen shows; that also switches this socket off.

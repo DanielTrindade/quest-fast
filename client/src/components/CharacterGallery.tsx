@@ -12,7 +12,7 @@ const NEXT: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -
 const row = 'relative flex min-h-16 w-full min-w-0 cursor-pointer items-center gap-3 rounded-control border border-transparent bg-transparent py-2 pr-3 pl-4 text-start text-foreground transition-[background-color,border-color] duration-(--duration-quick) ease-settle hover:bg-muted';
 
 function Roster({ characters, selectedId, onSelect, onCreate }: {
-  characters: MyCharacter[]; selectedId: string; onSelect: (id: string) => void; onCreate: () => void;
+  characters: MyCharacter[]; selectedId: string; onSelect: (id: string) => void; onCreate?: () => void;
 }) {
   const group = useRef<HTMLDivElement>(null);
   // A radio group moves with the arrows and keeps one stop in the tab order.
@@ -46,7 +46,7 @@ function Roster({ characters, selectedId, onSelect, onCreate }: {
           );
         })}
       </div>
-      <button type="button" onClick={onCreate}
+      {onCreate && <button type="button" onClick={onCreate}
         className={`${row} mt-1 border-dashed border-border-strong text-text-secondary hover:text-foreground`}>
         <span className="grid size-10 shrink-0 place-items-center rounded-full border border-dashed border-input">
           <Plus size={18} aria-hidden="true" />
@@ -55,7 +55,7 @@ function Roster({ characters, selectedId, onSelect, onCreate }: {
           <span className="font-display font-semibold">Novo personagem</span>
           <span className="text-micro text-text-muted">Do zero ou pelo PDF da ficha</span>
         </span>
-      </button>
+      </button>}
     </div>
   );
 }
@@ -79,13 +79,15 @@ function NewCard({ onCreate }: { onCreate: () => void }) {
  * The account gallery. Wide, a list of tokens picks the character shown in
  * the showcase; narrow, every character is a card. The two layouts switch on
  * the container, so the same screen works beside a sidebar or on a phone.
+ * Without `onCreate` (no open campaign to put a sheet in), there is no way to
+ * start a new character here.
  */
 export function CharacterGallery({ characters, selectedId, onSelect, onOpen, onCreate, actions }: {
   characters: MyCharacter[];
   selectedId: string;
   onSelect: (id: string) => void;
   onOpen: (character: MyCharacter) => void;
-  onCreate: () => void;
+  onCreate?: () => void;
   actions?: (character: MyCharacter) => ReactNode;
 }) {
   const selected = characters.find((character) => character.id === selectedId) ?? characters[0];
@@ -103,7 +105,7 @@ export function CharacterGallery({ characters, selectedId, onSelect, onOpen, onC
         {characters.map((character) => (
           <HeroCard key={character.id} character={character} onOpen={() => onOpen(character)} actions={actions?.(character)} />
         ))}
-        <NewCard onCreate={onCreate} />
+        {onCreate && <NewCard onCreate={onCreate} />}
       </div>
     </div>
   );
