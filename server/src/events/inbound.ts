@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
-import { eq } from 'drizzle-orm';
-import { campaigns, type Db } from '@quest-fast/db';
+import type { Db } from '@quest-fast/db';
+import { isArchived } from '../campaigns/archive-gate.ts';
 import { clampToMap, validateAreaGeometry, type ClientSocketMessage } from '@quest-fast/shared';
 import type { TokenLocks } from '../scenes/locks.ts';
 import { previewAudience } from '../scenes/preview.ts';
@@ -97,11 +97,6 @@ export function receiveFrom(
     deps.locks.move(message.tokenId, connection.userId, x, y);
     deps.hub.publishTokenMoving(connection.campaignId, { tokenId: message.tokenId, x, y, ts: Date.now() }, audience, connection.socket);
   };
-}
-
-function isArchived(db: Db, campaignId: string): boolean {
-  const campaign = db.select({ archivedAt: campaigns.archivedAt }).from(campaigns).where(eq(campaigns.id, campaignId)).get();
-  return !campaign || campaign.archivedAt !== null;
 }
 
 type PreviewState = { last: { x: number; y: number } | null };

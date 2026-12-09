@@ -300,6 +300,12 @@ digitado de uma vez.
   `area.preview`) também é ignorado. Entrar pelo código de uma mesa
   arquivada responde 409, e quem já é membro continua sendo levado a ela.
   Rota nova de escrita não precisa fazer nada para respeitar o arquivamento.
+  Como um handler ainda pode aguardar o corpo ou um upload depois do
+  middleware, cada escrita é contada até responder (`archive-gate.ts`, em
+  memória, um processo): arquivar recusa escritas novas, espera as que já
+  passaram (até 5 s; depois desiste com 409) e só então grava `archived_at`.
+  Arquivar também solta os arrastes da campanha, e a liquidação de um lock
+  abandonado não move token numa campanha arquivada.
 - Regras finas (dono da ficha edita, mestre exclui, etc.) ficam na rota, com
   teste de integração no formato "jogador não consegue X".
 - `GET /api/me/characters` filtra pelo usuário da sessão e só lista fichas das
