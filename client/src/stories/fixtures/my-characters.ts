@@ -3,7 +3,7 @@ import { hazinDan, lyraVentoclaro } from './characters';
 
 export const PORTRAIT = '/portraits/elara-example.png';
 
-export const hazin: MyCharacter = { ...hazinDan, campaignName: 'Mesa de quinta' };
+export const hazin: MyCharacter = { ...hazinDan, campaignName: 'Mesa de quinta', campaignArchivedAt: null };
 
 export const elara: MyCharacter = {
   ...lyraVentoclaro,
@@ -27,6 +27,7 @@ export const elara: MyCharacter = {
   avatarUrl: PORTRAIT,
   campaignId: 'veltharon',
   campaignName: 'Ruínas de Vel’Tharon',
+  campaignArchivedAt: null,
 };
 
 export const tobias: MyCharacter = {
@@ -49,6 +50,7 @@ export const tobias: MyCharacter = {
   active: false,
   campaignId: 'veltharon',
   campaignName: 'Ruínas de Vel’Tharon',
+  campaignArchivedAt: null,
 };
 
 /** Limits the schema allows: an 80-character name without spaces, 30 in every score, no subclass. */
@@ -70,6 +72,7 @@ export const worstCase: MyCharacter = {
   speed: 30,
   abilityScores: { strength: 30, dexterity: 30, constitution: 30, intelligence: 30, wisdom: 30, charisma: 30 },
   campaignName: 'Campanha🐉comumnomequenãoacabanuncaporquealguémesqueceudeusarespaços',
+  campaignArchivedAt: null,
 };
 
 export const myCharacters: MyCharacter[] = [hazin, elara, tobias];

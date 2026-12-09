@@ -1,5 +1,6 @@
 import type { WebSocket } from 'ws';
-import type { Db } from '@quest-fast/db';
+import { eq } from 'drizzle-orm';
+import { campaigns, type Db } from '@quest-fast/db';
 import { clampToMap, validateAreaGeometry, type ClientSocketMessage } from '@quest-fast/shared';
 import type { TokenLocks } from '../scenes/locks.ts';
 import { previewAudience } from '../scenes/preview.ts';
@@ -61,7 +62,8 @@ export function createRateLimit(perSecond = INBOUND_PER_SECOND, now = Date.now) 
  * `token.move`, only from whoever holds the token's lock, relayed to whoever
  * sees the token; an `area.preview` on the scene open for the table, relayed
  * to whoever may see the area. Anything else is ignored without an answer,
- * as is a message past the rate.
+ * as is a message past the rate, and anything at all while the campaign is
+ * archived: it is read-only, over the socket as over REST (#197).
  */
 export function receiveFrom(
   deps: { db: Db; hub: EventHub; locks: TokenLocks },
@@ -73,7 +75,7 @@ export function receiveFrom(
   return (data: Buffer | ArrayBuffer | Buffer[], isBinary: boolean) => {
     if (isBinary || !allowed()) return;
     const message = parseClientMessage(data.toString());
-    if (!message) return;
+    if (!message || isArchived(deps.db, connection.campaignId)) return;
     if (message.type === 'area.preview') {
       relayPreview(deps, connection, message, preview);
       return;
@@ -95,6 +97,11 @@ export function receiveFrom(
     deps.locks.move(message.tokenId, connection.userId, x, y);
     deps.hub.publishTokenMoving(connection.campaignId, { tokenId: message.tokenId, x, y, ts: Date.now() }, audience, connection.socket);
   };
+}
+
+function isArchived(db: Db, campaignId: string): boolean {
+  const campaign = db.select({ archivedAt: campaigns.archivedAt }).from(campaigns).where(eq(campaigns.id, campaignId)).get();
+  return !campaign || campaign.archivedAt !== null;
 }
 
 type PreviewState = { last: { x: number; y: number } | null };

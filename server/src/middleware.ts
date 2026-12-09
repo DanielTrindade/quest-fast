@@ -1,6 +1,6 @@
 import { createMiddleware } from 'hono/factory';
 import { and, eq } from 'drizzle-orm';
-import { campaignMembers } from '@quest-fast/db';
+import { campaignMembers, campaigns } from '@quest-fast/db';
 import type { Role } from '@quest-fast/shared';
 import { getCookie } from 'hono/cookie';
 import type { Context } from './context.ts';
@@ -26,9 +26,27 @@ export const optionalAuth = createMiddleware<Context>(async (c, next) => {
   await next();
 });
 
+/** Methods that never write: they still answer in an archived campaign. */
+const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+ * Lets the route write while the campaign is archived. Only archiving and
+ * unarchiving (both idempotent), a player leaving and the master removing a
+ * member use it (#197); must come before `requireCampaignRole`.
+ */
+export const allowArchivedWrites = createMiddleware<Context>(async (c, next) => {
+  c.set('archivedWrites', true);
+  await next();
+});
+
 /**
  * Resolves the role from `CampaignMember`. A non-member gets 404, not 403:
  * confirming the campaign exists is already a leak to a non-member.
+ *
+ * An archived campaign is read-only for everyone, in this one place: any
+ * method that writes answers 409, unless the route opted in with
+ * `allowArchivedWrites`. The role is checked first, so a player still gets
+ * 403 for a master's route.
  */
 export function requireCampaignRole(...allowedRoles: Role[]) {
   return createMiddleware<Context>(async (c, next) => {
@@ -38,8 +56,9 @@ export function requireCampaignRole(...allowedRoles: Role[]) {
     if (!campaignId) return c.json({ error: 'Campanha não informada.' }, 400);
 
     const member = db
-      .select({ role: campaignMembers.role })
+      .select({ role: campaignMembers.role, archivedAt: campaigns.archivedAt })
       .from(campaignMembers)
+      .innerJoin(campaigns, eq(campaigns.id, campaignMembers.campaignId))
       .where(and(eq(campaignMembers.campaignId, campaignId), eq(campaignMembers.userId, user.id)))
       .get();
 
@@ -47,8 +66,13 @@ export function requireCampaignRole(...allowedRoles: Role[]) {
     if (allowedRoles.length > 0 && !allowedRoles.includes(member.role)) {
       return c.json({ error: 'Ação permitida apenas ao mestre.' }, 403);
     }
+    const archived = member.archivedAt !== null;
+    if (archived && !READ_METHODS.has(c.req.method) && !c.var.archivedWrites) {
+      return c.json({ error: 'Esta mesa está arquivada.' }, 409);
+    }
 
     c.set('role', member.role);
+    c.set('archived', archived);
     c.set('campaignId', campaignId);
     await next();
   });

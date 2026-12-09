@@ -32,6 +32,8 @@ export type CampaignSummary = {
   description: string;
   role: Role;
   joinedAt: string;
+  /** When the master archived it; null while it is open. */
+  archivedAt: string | null;
 };
 
 /** `inviteCode` is only present when the reader is the master. */
@@ -41,9 +43,14 @@ export type CampaignDetail = {
   description: string;
   role: Role;
   inviteCode?: string;
+  /** When the master archived it; null while it is open. An archived campaign is read-only. */
+  archivedAt: string | null;
 };
 
 export type CreatedCampaign = CampaignDetail & { inviteCode: string };
+
+/** The answer to archiving or reopening: the state the campaign is in now. */
+export type CampaignArchiveResponse = { archivedAt: string | null };
 
 export type CampaignJoin = {
   id: string;
@@ -281,8 +288,8 @@ export type CharacterSummary = {
 export type CharacterListResponse = { characters: CharacterSummary[] };
 export type CharacterResponse = { character: CharacterSheet };
 
-/** A sheet in the account gallery, with the campaign it belongs to. */
-export type MyCharacter = CharacterSheet & { campaignName: string };
+/** A sheet in the account gallery, with the campaign it belongs to and whether that campaign is archived. */
+export type MyCharacter = CharacterSheet & { campaignName: string; campaignArchivedAt: string | null };
 export type MyCharacterListResponse = { characters: MyCharacter[] };
 
 export type Asset = {
@@ -412,7 +419,15 @@ export type AttackTarget = {
   hidden?: true;
 };
 
-export type SessionEvent = RollSessionEvent | CombatSessionEvent | SpellCastSessionEvent | UnknownSessionEvent;
+export type SessionEvent = RollSessionEvent | CombatSessionEvent | SpellCastSessionEvent | CampaignArchiveSessionEvent | UnknownSessionEvent;
+
+/** The master archived or reopened the campaign; the whole table reads it. */
+export type CampaignArchivePayload = { kind: 'campaign.archived' | 'campaign.unarchived' };
+
+export type CampaignArchiveSessionEvent = Omit<RollSessionEvent, 'type' | 'payload'> & {
+  type: CampaignArchivePayload['kind'];
+  payload: CampaignArchivePayload;
+};
 
 /**
  * A roll event, the first kind the feed persisted. Combat added its own types
@@ -532,7 +547,9 @@ export type SocketMessage =
    * data, to every member: the client asks the server again, which filters
    * what each one may read.
    */
-  | { type: 'world.changed' };
+  | { type: 'world.changed' }
+  /** The campaign was archived or reopened: a hint with no data, the client reads the campaign again. */
+  | { type: 'campaign.changed' };
 
 /**
  * What the client may send over the socket: the position of the token it is

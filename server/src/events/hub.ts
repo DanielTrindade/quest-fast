@@ -44,6 +44,8 @@ export type EventHub = {
    * each member may read of the world is filtered when it asks again.
    */
   publishWorldChanged(campaignId: string): void;
+  /** Sends `campaign.changed` to the whole room: archived or reopened, a hint with no data. */
+  publishCampaignChanged(campaignId: string): void;
   /**
    * Relays where a dragged token is to each connection whose viewer `canSee`
    * it, but the one that sent it. Never saved; the drop goes through REST.
@@ -160,6 +162,10 @@ export function createEventHub(): EventHub {
 
     publishWorldChanged(campaignId) {
       send(campaignId, () => ({ type: 'world.changed' }));
+    },
+
+    publishCampaignChanged(campaignId) {
+      send(campaignId, () => ({ type: 'campaign.changed' }));
     },
 
     publishTokenMoving(campaignId, moving, canSee, except) {

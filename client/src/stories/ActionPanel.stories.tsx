@@ -64,7 +64,7 @@ function Panel({ role, withFeed = true, signal, unread, initialTab = 'actions' }
       header={<TurnBar status="active" round={3} activeName={master ? 'Goblin 1' : 'Hazin Dan'} master={master} ownTurn={!master} onAction={fn()} />}
       actions={master
         ? <MasterActions emptyAction={null} fight={{ name: 'Emboscada na estrada', combatants: masterWithHits, activeCombatantId: 'g1', busyIds: [], actions: fightActions }} />
-        : <PlayerActions character={{ ...partyMember({ ...hazinDan, campaignName: 'Mesa de quinta' }), hpCurrent: 38, hpTemp: 5 }} sheet={hazinDan}
+        : <PlayerActions character={{ ...partyMember({ ...hazinDan, campaignName: 'Mesa de quinta', campaignArchivedAt: null }), hpCurrent: 38, hpTemp: 5 }} sheet={hazinDan}
           fight={{ combatant: hazinOwn, targets: playerCombatants.filter((combatant) => combatant.id !== 'c-hazin'), active: true, busy: false, actions: fightActions }}
           onRoll={fn()} onOpenSheet={fn()} galleryAction={<Button variant="secondary">Meus personagens</Button>} />}
       dice={<Dice />}

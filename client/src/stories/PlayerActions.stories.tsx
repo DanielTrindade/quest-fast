@@ -8,7 +8,7 @@ import { PORTRAIT, partyMember, worstCase } from './fixtures/my-characters';
 import { downedPlayer, playerCombatants, summonedSpirit } from './fixtures/encounters';
 import { playerWithHits } from './fixtures/table';
 
-const hazinCharacter = { ...partyMember({ ...hazinDan, campaignName: 'Mesa de quinta' }), hpCurrent: 38, hpTemp: 5 };
+const hazinCharacter = { ...partyMember({ ...hazinDan, campaignName: 'Mesa de quinta', campaignArchivedAt: null }), hpCurrent: 38, hpTemp: 5 };
 
 function fightOf(combatants: CombatantView[], active = true): PlayerFight {
   const own = combatants.find((combatant) => combatant.id === 'c-hazin')!;
@@ -165,7 +165,7 @@ export const FichaComErro: Story = {
 /** A caster: the slots and the spells that spend them, between the attacks and the tests. */
 export const Conjuradora: Story = {
   args: {
-    character: { ...partyMember({ ...lyraVentoclaro, campaignName: 'Mesa de quinta' }), hpCurrent: 22, hpTemp: 5 },
+    character: { ...partyMember({ ...lyraVentoclaro, campaignName: 'Mesa de quinta', campaignArchivedAt: null }), hpCurrent: 22, hpTemp: 5 },
     sheet: lyraVentoclaro,
     spellcasting: { pending: false, error: null, onChangeSlots: fn(), onCast: fn() },
   },
