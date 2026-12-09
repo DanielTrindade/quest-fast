@@ -153,3 +153,42 @@ test('every member socket is told when the campaign is archived and reopened', a
     await server.close();
   }
 });
+
+/** A request whose body arrives only when `release` is called: a write held in the middle. */
+function heldWrite(request: Request, path: string, method: string, payload: unknown) {
+  let release!: () => void;
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      release = () => {
+        controller.enqueue(new TextEncoder().encode(JSON.stringify(payload)));
+        controller.close();
+      };
+    },
+  });
+  const response = request(path, { method, body: stream, duplex: 'half' } as RequestInit);
+  return { response, release };
+}
+
+test('archiving waits for a write already under way and refuses new ones meanwhile; none lands after it', async () => {
+  const s = await setup();
+  const statePath = `${s.root}/characters/${s.kaelen.id}/state`;
+  const held = heldWrite(s.player, statePath, 'PATCH', { hpCurrent: 1 });
+  // Let the held write pass the middleware before archiving starts.
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  let archived = false;
+  const archiving = Promise.resolve(archive(s)).then((response) => { archived = true; return response; });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(archived, false, 'archiving waits');
+  const meanwhile = await send(s.otherPlayer, `${s.root}/rolls`, 'POST', { expression: '1d20' });
+  assert.equal(meanwhile.status, 409, 'a new write is refused while archiving');
+
+  held.release();
+  assert.equal((await held.response).status, 200, 'the write under way finishes before the archive');
+  assert.equal((await archiving).status, 200);
+
+  const late = await send(s.player, statePath, 'PATCH', { hpCurrent: 2 });
+  assert.equal(late.status, 409);
+  const { character } = await body<{ character: { hpCurrent: number } }>(await s.player(`${s.root}/characters/${s.kaelen.id}`));
+  assert.equal(character.hpCurrent, 1);
+});

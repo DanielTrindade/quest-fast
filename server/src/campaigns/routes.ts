@@ -11,6 +11,7 @@ import { withUniqueCode } from './unique-code.ts';
 import { originKey, tooManyAttempts, type AttemptLimiter } from '../invites/attempt-limiter.ts';
 import { allowArchivedWrites, requireAuth, requireCampaignRole } from '../middleware.ts';
 import { recordCampaignArchiveEvent } from '../events/feed.ts';
+import { closeWrites, openWrites } from './archive-gate.ts';
 
 const NAME_LIMIT = 80;
 const DESCRIPTION_LIMIT = 500;
@@ -146,21 +147,31 @@ export function campaignRoutes(attempts: AttemptLimiter) {
   });
 
   // Archiving is reversible and idempotent: setting the state it already has
-  // answers the same, with no new feed event (#197).
-  const setArchived = (archive: boolean) => (c: HonoContext<Context>) => {
-    const { db, hub } = c.var.deps;
+  // answers the same, with no new feed event (#197). Before archiving, the
+  // writes under way finish and no new one starts; a drag in progress is let go.
+  const setArchived = (archive: boolean) => async (c: HonoContext<Context>) => {
+    const { db, hub, locks } = c.var.deps;
     const campaignId = c.var.campaignId;
-    const event = db.transaction((tx) => {
-      const current = tx.select({ archivedAt: campaigns.archivedAt }).from(campaigns).where(eq(campaigns.id, campaignId)).get();
-      if (!current || (current.archivedAt !== null) === archive) return null;
-      tx.update(campaigns).set({ archivedAt: archive ? new Date() : null }).where(eq(campaigns.id, campaignId)).run();
-      return recordCampaignArchiveEvent(tx, {
-        campaignId,
-        userId: c.var.user.id,
-        userName: c.var.user.name,
-        payload: { kind: archive ? 'campaign.archived' : 'campaign.unarchived' },
+    if (archive && !(await closeWrites(db, campaignId))) {
+      return c.json({ error: 'Há alterações em andamento nesta mesa. Tente de novo em instantes.' }, 409);
+    }
+    let event: ReturnType<typeof recordCampaignArchiveEvent> | null;
+    try {
+      event = db.transaction((tx) => {
+        const current = tx.select({ archivedAt: campaigns.archivedAt }).from(campaigns).where(eq(campaigns.id, campaignId)).get();
+        if (!current || (current.archivedAt !== null) === archive) return null;
+        tx.update(campaigns).set({ archivedAt: archive ? new Date() : null }).where(eq(campaigns.id, campaignId)).run();
+        return recordCampaignArchiveEvent(tx, {
+          campaignId,
+          userId: c.var.user.id,
+          userName: c.var.user.name,
+          payload: { kind: archive ? 'campaign.archived' : 'campaign.unarchived' },
+        });
       });
-    });
+    } finally {
+      openWrites(db, campaignId);
+    }
+    if (archive) locks.abandonCampaign(campaignId);
     if (event) {
       hub.publish(campaignId, event);
       hub.publishCampaignChanged(campaignId);

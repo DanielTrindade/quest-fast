@@ -45,6 +45,8 @@ export type TokenLocks = {
   clearScene(sceneId: string): void;
   /** Abandons every lock `userId` holds in the campaign: their socket closed. */
   abandon(campaignId: string, userId: string): void;
+  /** Abandons every lock in the campaign: it was archived, so no drag goes on (#197). */
+  abandonCampaign(campaignId: string): void;
   onAbandon(handler: (lock: HeldLock) => void): void;
 };
 
@@ -131,6 +133,12 @@ export function createTokenLocks({ ttlMs = LOCK_TTL_MS, now = Date.now } = {}): 
     abandon(campaignId, userId) {
       for (const { lock } of [...locks.values()]) {
         if (lock.campaignId === campaignId && lock.userId === userId) abandoned(lock.tokenId);
+      }
+    },
+
+    abandonCampaign(campaignId) {
+      for (const { lock } of [...locks.values()]) {
+        if (lock.campaignId === campaignId) abandoned(lock.tokenId);
       }
     },
 
