@@ -63,8 +63,8 @@ export async function closeWrites(db: object, campaignId: string, waitMs = ARCHI
   gate.closing.add(campaignId);
   if (!gate.inFlight.has(campaignId)) return true;
   const idle = await new Promise<boolean>((resolve) => {
+    // Not unref'd: the archive request is waiting on it, and it lasts at most `waitMs`.
     const timer = setTimeout(() => resolve(false), waitMs);
-    timer.unref();
     const waiters = gate.waiters.get(campaignId) ?? [];
     waiters.push(() => {
       clearTimeout(timer);
