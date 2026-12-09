@@ -44,3 +44,15 @@ export const ComErro: Story = {
     await waitFor(() => expect(canvas.queryByRole('dialog')).not.toBeInTheDocument());
   },
 };
+
+/** Open, not modal, so the layout checks see it: a valid name at the 80-character limit, with no spaces. */
+export const NomeNoLimite: Story = {
+  name: 'Nome no limite, aberto',
+  render: () => <ArchiveCampaignDialog campaignName={'Mesacriadaporengano'.repeat(5).slice(0, 80)} open modal={false} withTrigger={false}
+    onOpenChange={() => {}} onConfirm={() => {}} error="Há alterações em andamento nesta mesa. Tente de novo em instantes." />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(within(canvasElement).getAllByRole('region', { name: /^Tema / })[0]);
+    const dialog = await canvas.findByRole('dialog');
+    await expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
+  },
+};

@@ -24,7 +24,7 @@ export function DialogContent({ className, children, ...props }: ComponentProps<
 }
 
 export function DialogHeader({ className, ...props }: ComponentProps<'div'>) {
-  return <div data-slot="dialog-header" className={cn('grid gap-2 pr-8', className)} {...props} />;
+  return <div data-slot="dialog-header" className={cn('grid min-w-0 gap-2 pr-8', className)} {...props} />;
 }
 
 export function DialogFooter({ className, ...props }: ComponentProps<'div'>) {
@@ -32,7 +32,7 @@ export function DialogFooter({ className, ...props }: ComponentProps<'div'>) {
 }
 
 export function DialogTitle({ className, ...props }: ComponentProps<typeof Primitive.Title>) {
-  return <Primitive.Title data-slot="dialog-title" className={cn('font-display text-h1 font-semibold tracking-tight', className)} {...props} />;
+  return <Primitive.Title data-slot="dialog-title" className={cn('font-display text-h1 font-semibold tracking-tight [overflow-wrap:anywhere]', className)} {...props} />;
 }
 
 export function DialogDescription({ className, ...props }: ComponentProps<typeof Primitive.Description>) {
