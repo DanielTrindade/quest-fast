@@ -5,6 +5,7 @@ import type { Role } from '@quest-fast/shared';
 import { getCookie } from 'hono/cookie';
 import type { Context } from './context.ts';
 import { SESSION_COOKIE, sessionUser } from './auth/session.ts';
+import { startWrite } from './campaigns/archive-gate.ts';
 
 /** No data route answers without a valid session. */
 export const requireAuth = createMiddleware<Context>(async (c, next) => {
@@ -46,7 +47,8 @@ export const allowArchivedWrites = createMiddleware<Context>(async (c, next) => 
  * An archived campaign is read-only for everyone, in this one place: any
  * method that writes answers 409, unless the route opted in with
  * `allowArchivedWrites`. The role is checked first, so a player still gets
- * 403 for a master's route.
+ * 403 for a master's route. A write that passes is counted until it answers,
+ * so archiving waits for it instead of letting it land afterwards.
  */
 export function requireCampaignRole(...allowedRoles: Role[]) {
   return createMiddleware<Context>(async (c, next) => {
@@ -67,13 +69,17 @@ export function requireCampaignRole(...allowedRoles: Role[]) {
       return c.json({ error: 'Ação permitida apenas ao mestre.' }, 403);
     }
     const archived = member.archivedAt !== null;
-    if (archived && !READ_METHODS.has(c.req.method) && !c.var.archivedWrites) {
-      return c.json({ error: 'Esta mesa está arquivada.' }, 409);
-    }
+    const gated = !READ_METHODS.has(c.req.method) && !c.var.archivedWrites;
+    const endWrite = gated && !archived ? startWrite(db, campaignId) : undefined;
+    if (gated && !endWrite) return c.json({ error: 'Esta mesa está arquivada.' }, 409);
 
     c.set('role', member.role);
     c.set('archived', archived);
     c.set('campaignId', campaignId);
-    await next();
+    try {
+      await next();
+    } finally {
+      endWrite?.();
+    }
   });
 }

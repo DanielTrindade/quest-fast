@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import type WebSocket from 'ws';
 import { tokens } from '@quest-fast/db';
 import type { EncounterView, SceneResponse, SceneView, SocketMessage, TokenLockedResponse, TokenView } from '@quest-fast/shared';
-import { body, createTestServer, signIn, testImageBytes } from '../testing.ts';
+import { body, createTestApp, createTestServer, signIn, testImageBytes } from '../testing.ts';
 import { createTokenLocks } from './locks.ts';
 import { PROFILES, byName, connect, encounterOf, runningEncounter, send, setup, until, type Request, type Setup } from '../combat/test-setup.ts';
 
@@ -652,4 +652,20 @@ test('only the master puts a token in the fight, and only a free one from the be
 
   // Nothing joined: the encounter keeps its five.
   assert.equal((await encounterOf(await s.master(running.path))).combatants.length, 5);
+});
+
+test('archiving lets a drag in progress go, and the token stays where it was saved', async () => {
+  const app = createTestApp(PROFILES);
+  const s = await setup(app);
+  const { path } = await openScene(s);
+  const token = named(await sceneOf(await add(s, path, { kind: 'free', label: 'Emboscada', size: 'medium', x: 110, y: 110 }), 201), 'Emboscada');
+  const before = stored(s, token.id)!;
+  assert.equal((await send(s.master, `${path}/tokens/${token.id}/grab`, 'POST')).status, 200);
+  const lock = app.locks.holder(token.id)!;
+  assert.ok(app.locks.move(token.id, lock.userId, 200, 200));
+
+  assert.equal((await send(s.master, `${s.root}/archive`, 'POST')).status, 200);
+  assert.equal(app.locks.holder(token.id), undefined, 'the drag is over');
+  const after = stored(s, token.id)!;
+  assert.deepEqual([after.x, after.y], [before.x, before.y]);
 });
