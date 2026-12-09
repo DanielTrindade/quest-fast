@@ -1,15 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, sql } from 'drizzle-orm';
-import { Hono } from 'hono';
+import { Hono, type Context as HonoContext } from 'hono';
 import { campaignBans, campaignMembers, campaigns, users, type Db } from '@quest-fast/db';
-import { normalizeInviteCode } from '@quest-fast/shared';
+import { normalizeInviteCode, type CampaignArchiveResponse } from '@quest-fast/shared';
 import type { Context } from '../context.ts';
 import { banRoutes, isBanned } from './bans.ts';
 import { releaseControl } from '../combat/routes.ts';
 import { forgetWorldViewer } from '../world/routes.ts';
 import { withUniqueCode } from './unique-code.ts';
 import { originKey, tooManyAttempts, type AttemptLimiter } from '../invites/attempt-limiter.ts';
-import { requireAuth, requireCampaignRole } from '../middleware.ts';
+import { allowArchivedWrites, requireAuth, requireCampaignRole } from '../middleware.ts';
+import { recordCampaignArchiveEvent } from '../events/feed.ts';
+import { closeWrites, openWrites } from './archive-gate.ts';
 
 const NAME_LIMIT = 80;
 const DESCRIPTION_LIMIT = 500;
@@ -64,6 +66,7 @@ export function campaignRoutes(attempts: AttemptLimiter) {
         description: campaign.description,
         role: 'master',
         inviteCode: campaign.inviteCode,
+        archivedAt: null,
       },
       201,
     );
@@ -78,13 +81,14 @@ export function campaignRoutes(attempts: AttemptLimiter) {
         description: campaigns.description,
         role: campaignMembers.role,
         joinedAt: campaignMembers.joinedAt,
+        archivedAt: campaigns.archivedAt,
       })
       .from(campaignMembers)
       .innerJoin(campaigns, eq(campaigns.id, campaignMembers.campaignId))
       .where(eq(campaignMembers.userId, c.var.user.id))
       .orderBy(desc(campaignMembers.joinedAt))
       .all();
-    return c.json({ campaigns: rows });
+    return c.json({ campaigns: rows.map((row) => ({ ...row, archivedAt: row.archivedAt?.toISOString() ?? null })) });
   });
 
   routes.post('/join', async (c) => {
@@ -118,6 +122,9 @@ export function campaignRoutes(attempts: AttemptLimiter) {
     // Rejoining with the same code leads to the campaign, without duplicating.
     if (alreadyMember) return c.json({ id: campaign.id, name: campaign.name, role: alreadyMember.role }, 200);
 
+    // Whoever holds the code already knows the campaign exists: no need for a 404.
+    if (campaign.archivedAt) return c.json({ error: 'Esta mesa está arquivada.' }, 409);
+
     db.insert(campaignMembers)
       .values({ id: randomUUID(), campaignId: campaign.id, userId: c.var.user.id, role: 'player' })
       .run();
@@ -135,8 +142,47 @@ export function campaignRoutes(attempts: AttemptLimiter) {
       role: c.var.role,
       // The code only exists in the master's response.
       ...(c.var.role === 'master' ? { inviteCode: campaign.inviteCode } : {}),
+      archivedAt: campaign.archivedAt?.toISOString() ?? null,
     });
   });
+
+  // Archiving is reversible and idempotent: setting the state it already has
+  // answers the same, with no new feed event (#197). Before archiving, the
+  // writes under way finish and no new one starts; a drag in progress is let go.
+  const setArchived = (archive: boolean) => async (c: HonoContext<Context>) => {
+    const { db, hub, locks } = c.var.deps;
+    const campaignId = c.var.campaignId;
+    if (archive && !(await closeWrites(db, campaignId))) {
+      return c.json({ error: 'Há alterações em andamento nesta mesa. Tente de novo em instantes.' }, 409);
+    }
+    let event: ReturnType<typeof recordCampaignArchiveEvent> | null;
+    try {
+      event = db.transaction((tx) => {
+        const current = tx.select({ archivedAt: campaigns.archivedAt }).from(campaigns).where(eq(campaigns.id, campaignId)).get();
+        if (!current || (current.archivedAt !== null) === archive) return null;
+        tx.update(campaigns).set({ archivedAt: archive ? new Date() : null }).where(eq(campaigns.id, campaignId)).run();
+        return recordCampaignArchiveEvent(tx, {
+          campaignId,
+          userId: c.var.user.id,
+          userName: c.var.user.name,
+          payload: { kind: archive ? 'campaign.archived' : 'campaign.unarchived' },
+        });
+      });
+    } finally {
+      openWrites(db, campaignId);
+    }
+    if (archive) locks.abandonCampaign(campaignId);
+    if (event) {
+      hub.publish(campaignId, event);
+      hub.publishCampaignChanged(campaignId);
+    }
+    const campaign = db.select({ archivedAt: campaigns.archivedAt }).from(campaigns).where(eq(campaigns.id, campaignId)).get()!;
+    const answer: CampaignArchiveResponse = { archivedAt: campaign.archivedAt?.toISOString() ?? null };
+    return c.json(answer);
+  };
+
+  routes.post('/:campaignId/archive', allowArchivedWrites, requireCampaignRole('master'), setArchived(true));
+  routes.post('/:campaignId/unarchive', allowArchivedWrites, requireCampaignRole('master'), setArchived(false));
 
   routes.post('/:campaignId/invite', requireCampaignRole('master'), (c) => {
     const { db } = c.var.deps;
@@ -172,7 +218,7 @@ export function campaignRoutes(attempts: AttemptLimiter) {
     return c.json({ members });
   });
 
-  routes.delete('/:campaignId/members/me', requireCampaignRole(), (c) => {
+  routes.delete('/:campaignId/members/me', allowArchivedWrites, requireCampaignRole(), (c) => {
     const { db } = c.var.deps;
     // Leaving would strand the campaign without a master; refuse.
     if (c.var.role === 'master') {
@@ -187,7 +233,7 @@ export function campaignRoutes(attempts: AttemptLimiter) {
     return c.body(null, 204);
   });
 
-  routes.delete('/:campaignId/members/:memberId', requireCampaignRole('master'), (c) => {
+  routes.delete('/:campaignId/members/:memberId', allowArchivedWrites, requireCampaignRole('master'), (c) => {
     const { db } = c.var.deps;
     const memberId = c.req.param('memberId');
     const target = db

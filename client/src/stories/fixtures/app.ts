@@ -95,8 +95,8 @@ const daniel: PublicUser = { id: 'daniel', name: 'Daniel', avatarUrl: null };
 const demo: Dataset = {
   me: lia,
   campaigns: [
-    { id: CAMPAIGN_ID, name: 'Ecos de Phandalin', description: 'A mina perdida, quinzenal aos sábados.', role: 'master', joinedAt: ago(90000) },
-    { id: 'c2', name: 'A névoa de Baróvia', description: '', role: 'player', joinedAt: ago(40000) },
+    { id: CAMPAIGN_ID, name: 'Ecos de Phandalin', description: 'A mina perdida, quinzenal aos sábados.', role: 'master', joinedAt: ago(90000), archivedAt: null },
+    { id: 'c2', name: 'A névoa de Baróvia', description: '', role: 'player', joinedAt: ago(40000), archivedAt: null },
   ],
   inviteCode: 'MESA42',
   members: [
@@ -311,10 +311,11 @@ const worst: Dataset = {
       description: fit(`Sessões quinzenais aos sábados, das 19h às 23h. Mapas, handouts e a ficha da casa: ${driveLink} — leiam antes da próxima sessão, por favor! ${'Regras da casa: crítico máximo no dano, poções como ação bônus, inspiração heroica por boa interpretação. '.repeat(4)}`, 500),
       role: 'master',
       joinedAt: ago(500000),
+      archivedAt: null,
     },
-    { id: 'c2', name: 'X', description: '', role: 'player', joinedAt: ago(60) },
-    { id: 'c3', name: 'de e da', description: 'Uma campanha de teste com nome só de conectivos.', role: 'player', joinedAt: ago(30000) },
-    { id: 'c4', name: '🐉 Dragões de Krynn', description: 'Sem descrição útil, só emoji 🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉', role: 'master', joinedAt: ago(20000) },
+    { id: 'c2', name: 'X', description: '', role: 'player', joinedAt: ago(60), archivedAt: null },
+    { id: 'c3', name: 'de e da', description: 'Uma campanha de teste com nome só de conectivos.', role: 'player', joinedAt: ago(30000), archivedAt: null },
+    { id: 'c4', name: '🐉 Dragões de Krynn', description: 'Sem descrição útil, só emoji 🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉🐉', role: 'master', joinedAt: ago(20000), archivedAt: null },
   ],
   inviteCode: 'Q7XK2M',
   members: [
@@ -361,7 +362,7 @@ const worst: Dataset = {
 
 const empty: Dataset = {
   me: lia,
-  campaigns: [{ id: CAMPAIGN_ID, name: 'Ecos de Phandalin', description: '', role: 'master', joinedAt: ago(10) }],
+  campaigns: [{ id: CAMPAIGN_ID, name: 'Ecos de Phandalin', description: '', role: 'master', joinedAt: ago(10), archivedAt: null }],
   inviteCode: 'MESA42',
   members: [member('lia', 'Lia Martins', 'master', 10)],
   characters: [],
@@ -389,7 +390,7 @@ const huge: Dataset = {
   me: { ...lia, id: 'p0' },
   campaigns: Array.from({ length: 40 }, (_, index) => ({
     id: index === 0 ? CAMPAIGN_ID : `h${index}`, name: `Campanha ${index + 1}: ${index % 2 ? 'Ecos de Phandalin' : 'A névoa de Baróvia'}`,
-    description: index % 3 ? 'Quinzenal aos sábados.' : '', role: index % 4 ? 'player' : 'master', joinedAt: ago(index * 1000),
+    description: index % 3 ? 'Quinzenal aos sábados.' : '', role: index % 4 ? 'player' : 'master', joinedAt: ago(index * 1000), archivedAt: null,
   })),
   inviteCode: 'MESA42',
   members: crowd,

@@ -895,7 +895,7 @@ export function myCharacterRoutes() {
   routes.get('/', (c) => {
     const { db } = c.var.deps;
     const rows = db
-      .select({ character: characters, ownerName: users.name, avatarPath: assets.path, campaignName: campaigns.name })
+      .select({ character: characters, ownerName: users.name, avatarPath: assets.path, campaignName: campaigns.name, campaignArchivedAt: campaigns.archivedAt })
       .from(characters)
       .innerJoin(campaignMembers, and(
         eq(campaignMembers.campaignId, characters.campaignId),
@@ -907,7 +907,11 @@ export function myCharacterRoutes() {
       .where(eq(characters.ownerId, c.var.user.id))
       .orderBy(asc(characters.createdAt), asc(characters.id))
       .all();
-    const mine: MyCharacter[] = rows.map(({ campaignName, ...row }) => ({ ...toSheet(row, c.var.deps.assets), campaignName }));
+    const mine: MyCharacter[] = rows.map(({ campaignName, campaignArchivedAt, ...row }) => ({
+      ...toSheet(row, c.var.deps.assets),
+      campaignName,
+      campaignArchivedAt: campaignArchivedAt?.toISOString() ?? null,
+    }));
     return c.json({ characters: mine });
   });
 

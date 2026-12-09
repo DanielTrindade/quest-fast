@@ -17,6 +17,7 @@ import type { Executor } from '../combat/state.ts';
 import type { Viewer } from '../events/hub.ts';
 import { shortText } from '../validation.ts';
 import type { HeldLock } from './locks.ts';
+import { isArchived } from '../campaigns/archive-gate.ts';
 import { moveRule, publishEncounter, spendMove } from './fight.ts';
 import { fogOf, ownsToken, tokenVisibleTo, type LoadedScene, type LoadedToken } from './projection.ts';
 import {
@@ -228,7 +229,9 @@ export function movingAudience(
 
 /**
  * Saves where an abandoned lock left its token — the holder's socket closed,
- * or no move arrived in time — and tells the table the token is free.
+ * or no move arrived in time — and tells the table the token is free. In an
+ * archived campaign the token stays where it was saved: only the version moves,
+ * so the table learns the drag is over (#197).
  */
 export function settleAbandonedLock(deps: Deps, lock: HeldLock) {
   const scope = { deps, campaignId: lock.campaignId };
@@ -238,7 +241,7 @@ export function settleAbandonedLock(deps: Deps, lock: HeldLock) {
     if (!current || !token) return undefined;
     // A holder who lost sight of the token (hidden meanwhile) leaves it where it was.
     const holder = { role: lock.role, userId: lock.userId };
-    const mayMove = lock.role === 'master' || ownsToken(token, lock.userId);
+    const mayMove = (lock.role === 'master' || ownsToken(token, lock.userId)) && !isArchived(tx, lock.campaignId);
     // A fighter's move counts only once confirmed: an abandoned one goes back.
     if (lock.last && mayMove && !token.fighter && tokenVisibleTo(token, holder, fogOf(current.scene))) {
       const position = restingPoint(current.scene, token.size, lock.last.x, lock.last.y);

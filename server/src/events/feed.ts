@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { sessionEvents, users, type Db } from '@quest-fast/db';
-import type { CombatPayload, CombatSessionEvent, RollPayload, RollSessionEvent, SessionEvent, SpellCastPayload, SpellCastSessionEvent } from '@quest-fast/shared';
+import type { CampaignArchivePayload, CampaignArchiveSessionEvent, CombatPayload, CombatSessionEvent, RollPayload, RollSessionEvent, SessionEvent, SpellCastPayload, SpellCastSessionEvent } from '@quest-fast/shared';
 import { redactEvent } from './redact.ts';
 
 /**
@@ -101,6 +101,28 @@ export function recordSpellCastEvent(
     secret: row.secret,
     createdAt: row.createdAt.toISOString(),
     type: 'spell.cast',
+    payload: input.payload,
+  };
+}
+
+/** The master archived or reopened the campaign, read by the whole table. */
+export function recordCampaignArchiveEvent(
+  db: Pick<Db, 'insert'>,
+  input: { campaignId: string; userId: string; userName: string; payload: CampaignArchivePayload },
+): CampaignArchiveSessionEvent {
+  const row = db
+    .insert(sessionEvents)
+    .values({ id: randomUUID(), campaignId: input.campaignId, userId: input.userId, type: input.payload.kind, secret: false, payload: input.payload })
+    .returning()
+    .get();
+  return {
+    id: row.id,
+    campaignId: row.campaignId,
+    userId: row.userId,
+    userName: input.userName,
+    secret: row.secret,
+    createdAt: row.createdAt.toISOString(),
+    type: input.payload.kind,
     payload: input.payload,
   };
 }

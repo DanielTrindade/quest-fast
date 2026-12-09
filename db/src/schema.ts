@@ -81,6 +81,11 @@ export const campaigns = sqliteTable(
     // Phase 4: the scene open for the table. No foreign key, for the same
     // reason as `encounters.active_combatant_id`; deleting the scene clears it.
     activeSceneId: text('active_scene_id'),
+    /**
+     * Set while the campaign is archived: members still read it, and no route
+     * writes to it but (un)archiving, leaving and removing a member (#197).
+     */
+    archivedAt: integer('archived_at', { mode: 'timestamp' }),
     createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(now),
   },
   (table) => [uniqueIndex('campaigns_invite_code_idx').on(table.inviteCode)],

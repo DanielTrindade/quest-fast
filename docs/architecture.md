@@ -290,6 +290,22 @@ digitado de uma vez.
 - `requireCampaignRole(...roles)` resolve o papel em `campaign_members`. Quem
   não é membro recebe **404**, não 403: confirmar que a campanha existe já
   seria um vazamento.
+- Campanha arquivada (`campaigns.archived_at`, #197) é somente leitura, e
+  isso é decidido só no `requireCampaignRole`: depois de conferir o papel,
+  todo método que não seja GET, HEAD ou OPTIONS responde **409** ("Esta mesa
+  está arquivada."), para mestre e jogador. Só passam as rotas marcadas com
+  `allowArchivedWrites`: arquivar e reabrir (só o mestre, idempotentes, com
+  evento no feed e `campaign.changed` no socket), o jogador sair e o mestre
+  remover um membro. O que o cliente manda pelo socket (`token.move`,
+  `area.preview`) também é ignorado. Entrar pelo código de uma mesa
+  arquivada responde 409, e quem já é membro continua sendo levado a ela.
+  Rota nova de escrita não precisa fazer nada para respeitar o arquivamento.
+  Como um handler ainda pode aguardar o corpo ou um upload depois do
+  middleware, cada escrita é contada até responder (`archive-gate.ts`, em
+  memória, um processo): arquivar recusa escritas novas, espera as que já
+  passaram (até 5 s; depois desiste com 409) e só então grava `archived_at`.
+  Arquivar também solta os arrastes da campanha, e a liquidação de um lock
+  abandonado não move token numa campanha arquivada.
 - Regras finas (dono da ficha edita, mestre exclui, etc.) ficam na rota, com
   teste de integração no formato "jogador não consegue X".
 - `GET /api/me/characters` filtra pelo usuário da sessão e só lista fichas das

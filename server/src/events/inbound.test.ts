@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { INBOUND_PER_SECOND, createRateLimit, parseClientMessage } from './inbound.ts';
+import type { WebSocket } from 'ws';
+import { campaigns } from '@quest-fast/db';
+import { createTestDb } from '../testing.ts';
+import type { TokenLocks } from '../scenes/locks.ts';
+import type { EventHub } from './hub.ts';
+import { INBOUND_PER_SECOND, createRateLimit, parseClientMessage, receiveFrom } from './inbound.ts';
 
 test('only a well-formed token.move is read', () => {
   assert.deepEqual(parseClientMessage('{"type":"token.move","tokenId":"t1","x":10.5,"y":20}'), {
@@ -57,4 +62,21 @@ test('an area.preview is read with its geometry normalised, or a null area to cl
   ]) {
     assert.equal(parseClientMessage(raw), null, raw);
   }
+});
+
+test('an archived campaign takes nothing from a socket: no drag, no reference area', () => {
+  const db = createTestDb();
+  db.insert(campaigns).values({ id: 'c1', name: 'Mesa', inviteCode: 'ABC234', archivedAt: new Date() }).run();
+  const touched: string[] = [];
+  // Any use of the hub or the locks is a message that got through.
+  const spy = <T extends object>(name: string) =>
+    new Proxy({}, { get: (_, key) => () => touched.push(`${name}.${String(key)}`) }) as T;
+  const receive = receiveFrom(
+    { db, hub: spy<EventHub>('hub'), locks: spy<TokenLocks>('locks') },
+    { campaignId: 'c1', role: 'master', userId: 'u1', socket: {} as WebSocket },
+  );
+  receive(Buffer.from(JSON.stringify({ type: 'token.move', tokenId: 't1', x: 10, y: 10 })), false);
+  receive(Buffer.from(JSON.stringify({ type: 'area.preview', sceneId: 's1', area: null, done: false })), false);
+  receive(Buffer.from(JSON.stringify({ type: 'area.preview', sceneId: 's1', area: { shape: 'sphere', size: 6, width: 1.5, x: 1, y: 1, angle: 0 }, done: false })), false);
+  assert.deepEqual(touched, []);
 });
