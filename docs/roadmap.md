@@ -276,7 +276,7 @@ em quatro PRs:
    gastar o turno, confere os limites da rolagem inteira, rola à parte e
    soma; no crítico, os dados do modificador de dano dobram. O evento guarda
    a parcela (`bonus`), que sai da cópia do jogador num ataque de monstro.
-4. **Modificador na tela — em andamento.** A barra "Modificadores" (No d20,
+4. **Modificador na tela — entregue.** A barra "Modificadores" (No d20,
    No dano) no topo da aba Ações e na ficha aberta na Mesa, guardada na aba
    do navegador até ser limpa, com selo "Ativo". Toda rolagem da Mesa leva o
    texto: ficha, ataque, iniciativa, concentração e o "Rolar dano" do feed. O
@@ -418,7 +418,7 @@ Entrega em quatro PRs empilhados:
    http, https e mailto, imagem no texto vira link), `WorldEntryList`,
    `WorldEntryDetail`, `WorldEntryForm` e `WorldVisibilityBadge` no
    Storybook.
-4. **Tela — em revisão.** Rota Mundo (`/campaigns/:id/world`) no menu de
+4. **Tela — entregue.** Rota Mundo (`/campaigns/:id/world`) no menu de
    todos: abas por tipo, lista e entrada lado a lado (no celular, a entrada
    toma o lugar da lista), diálogo do mestre para criar e editar, exclusão
    em dois passos e atualização ao vivo pelo `world.changed`. O seed ganha
@@ -436,13 +436,27 @@ Lacunas apontadas no brainstorm de 2026-10-22. Não são compromisso de
 entrega: entram no roadmap quando ganharem prioridade e escopo.
 
 Cada ideia tem uma issue própria, onde escopo e prioridade são discutidos.
+Ordem combinada em 2026-12-09, cada entrega com spec própria:
+
+1. Arquivar campanha (#197).
+2. O mestre durante a sessão: painel do grupo (#185) e a área pré-selecionar
+   os alvos (#196).
+3. Campo de batalha: régua (#193), ping e desenho (#195) e, por último,
+   tamanho de criatura (#194), que reaproveita a distância da régua.
+4. Jogadores: notas privadas (#191), descanso (#190) e inventário do grupo
+   (#192).
+5. O mestre entre sessões: tabelas aleatórias (#188), XP e tesouro (#189,
+   depois do inventário do grupo) e preparação e resumo de sessão (#187).
+
+A retenção do feed (#198) espera volume real, mas precisa estar decidida
+antes de o resumo da #187 depender do feed antigo.
 
 - **Mestre:** painel do grupo (CA, PV, percepção passiva, condições e
-  inspiração de todos) (#185); handouts revelados a todos ou a alguns
-  jogadores, com visibilidade no servidor (#186); preparação e resumo de
-  sessão (próxima data, notas, resumo a partir do feed) (#187); tabelas
-  aleatórias da campanha roladas no feed (#188); distribuição de XP ou marcos
-  e de tesouro (#189).
+  inspiração de todos) (#185); preparação e resumo de sessão (próxima data,
+  notas, resumo a partir do feed) (#187); tabelas aleatórias da campanha
+  roladas no feed (#188); distribuição de XP ou marcos e de tesouro (#189).
+  (Handouts revelados a todos ou a alguns jogadores entraram com a fase 3:
+  uma entrada do Mundo revelada a alguns jogadores; a #186 foi fechada.)
 - **Jogadores:** descanso curto e longo assistido, com confirmação a cada
   passo, sem virar motor de regras (#190); notas privadas do personagem
   (#191); inventário do grupo (#192). (Gastar espaço de magia ao conjurar
