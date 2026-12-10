@@ -15,7 +15,7 @@
     "@quest-fast/db": "*",
     "@quest-fast/shared": "*",
     "@resvg/resvg-js": "2.6.2",
-    "drizzle-orm": "1.0.0-rc.5",
+    "drizzle-orm": "1.0.0-rc.6",
     "hono": "^4.13.19",
     "satori": "0.63.2",
     "sharp": "^0.35.5",
