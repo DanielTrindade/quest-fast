@@ -9,6 +9,7 @@ import { useStoredFlag } from '../hooks/useStoredFlag';
 import { ApiError, api } from '../lib/api';
 import { encountersQuery } from '../lib/combat-cache';
 import { useSignOut } from '../hooks/useSignOut';
+import { useShowTour } from '../hooks/useOnboarding';
 
 function navigation(campaignId: string, isMaster: boolean, round: number | undefined): NavItem[] {
   const base = `/campaigns/${campaignId}`;
@@ -37,6 +38,7 @@ export function CampaignWorkspace({ campaignId, user }: {
 }) {
   const navigate = useNavigate();
   const signOut = useSignOut();
+  const showTour = useShowTour();
   const pathname = useLocation({ select: (location) => location.pathname.replace(/\/+$/, '') });
   const [collapsed, setCollapsed] = useStoredFlag('quest-fast:sidebar-collapsed');
   const campaigns = useQuery({ queryKey: ['campaigns'], queryFn: api.campaigns });
@@ -70,7 +72,7 @@ export function CampaignWorkspace({ campaignId, user }: {
     onShowAllCampaigns={() => { void navigate({ to: '/campaigns' }); }}
     navigation={items} activeItem={activeItem} onNavigate={href => { void navigate({ href }); }}
     accountLinks={ACCOUNT_LINKS}
-    account={{ ...user, onSignOut: () => signOut.mutate(), signingOut: signOut.isPending, onShowCharacters: () => { void navigate({ to: '/characters' }); } }}
+    account={{ ...user, onShowTour: showTour, onSignOut: () => signOut.mutate(), signingOut: signOut.isPending, onShowCharacters: () => { void navigate({ to: '/characters' }); } }}
     collapsed={collapsed} onCollapsedChange={setCollapsed}>
     <CampaignSocketStatus value={socketStatus}>
       <CampaignSocketChannel value={channel}>

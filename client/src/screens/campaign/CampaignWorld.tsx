@@ -14,6 +14,44 @@ import { worldEntryKey, worldKey } from '../../lib/world-cache';
 import { CampaignPage } from './CampaignPage';
 import { errorMessage, useCampaignScreen } from './campaign-screen';
 import { WorldEntryFormDialog } from './WorldEntryFormDialog';
+import type { HintStop } from '../../components/ScreenHint';
+import { FirstVisitHint } from '../Onboarding';
+
+const MASTER_WORLD_STOPS: HintStop[] = [
+  {
+    target: 'world-list',
+    title: 'NPCs, locais, quests e diário',
+    body: 'Cada aba é um tipo. Toda entrada nova nasce "Só o mestre": nada chega à mesa antes de você decidir.',
+  },
+  {
+    target: 'world-list',
+    title: 'Quem vê cada entrada',
+    body: 'O selo em cada linha diz se ela é só sua, de alguns jogadores ou de todos. Ao abrir uma entrada, as notas na área tracejada continuam só suas, mesmo depois de revelar.',
+  },
+];
+
+/**
+ * Waits for the campaign, so the hint knows which side of the table it talks
+ * to; none in an archived one. Every stop points at the list, and the hint
+ * shows only while the list is on screen: on a phone an open entry hides it.
+ */
+function WorldHint({ campaignId, listShown }: { campaignId: string; listShown: boolean }) {
+  const { campaign, isMaster, archived } = useCampaignScreen(campaignId);
+  if (!campaign.isSuccess || archived || !listShown) return null;
+  return isMaster
+    ? <FirstVisitHint hint="world" title="Primeira vez no Mundo?" stops={MASTER_WORLD_STOPS}
+        intro="Aqui você guarda o mundo da campanha e decide o que a mesa já sabe." />
+    : <FirstVisitHint hint="world" title="Primeira vez no Mundo?" stops={PLAYER_WORLD_STOPS}
+        intro="Aqui fica o que a mesa já descobriu sobre o mundo da campanha." />;
+}
+
+const PLAYER_WORLD_STOPS: HintStop[] = [
+  {
+    target: 'world-list',
+    title: 'O que a mesa já descobriu',
+    body: 'NPCs, locais, quests e o diário da campanha aparecem aqui à medida que o mestre revela.',
+  },
+];
 
 const LIST = 'list';
 
@@ -132,7 +170,7 @@ export function CampaignWorld({ campaignId }: { campaignId: string }) {
   return (
     <CampaignPage campaign={campaign} title="Mundo">
       <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
-        <section ref={listRef} tabIndex={-1} aria-label="Entradas do mundo" className={cn('min-w-0', selectedId && 'max-lg:hidden')}>
+        <section ref={listRef} tabIndex={-1} aria-label="Entradas do mundo" data-hint="world-list" className={cn('min-w-0 rounded-panel', selectedId && 'max-lg:hidden')}>
           {entries.isPending ? (
             <Skeleton shape="panel" label="Carregando o mundo…" />
           ) : entries.isError ? (
@@ -170,6 +208,7 @@ export function CampaignWorld({ campaignId }: { campaignId: string }) {
           playersStatus={playersStatus} onRetryPlayers={() => void members.refetch()}
           onClose={() => setEditing(null)} onSaved={saved} />
       )}
+      <WorldHint campaignId={campaignId} listShown={selectedId === null} />
     </CampaignPage>
   );
 }

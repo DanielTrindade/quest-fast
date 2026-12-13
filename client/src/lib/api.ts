@@ -36,6 +36,8 @@ import type {
   DamageRollRequest,
   LinkedRollRequest,
   MeResponse,
+  OnboardingPatch,
+  OnboardingResponse,
   MembersResponse,
   BansResponse,
   RollResponse,
@@ -228,6 +230,9 @@ export const api = {
   activateCharacter: (campaignId: string, characterId: string) =>
     request<CharacterResponse>(`/api/campaigns/${campaignId}/characters/${characterId}/activate`, { method: 'POST' }),
   myCharacters: () => request<MyCharacterListResponse>('/api/me/characters'),
+  onboarding: () => request<OnboardingResponse>('/api/me/onboarding'),
+  updateOnboarding: (patch: OnboardingPatch) =>
+    request<OnboardingResponse>('/api/me/onboarding', { method: 'PATCH', body: JSON.stringify(patch) }),
 
   uploadAsset: (campaignId: string, file: File, crop?: AvatarCrop) => {
     const form = new FormData();

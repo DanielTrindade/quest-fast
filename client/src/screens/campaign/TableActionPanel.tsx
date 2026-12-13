@@ -1,5 +1,8 @@
 import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { TaskHint } from '../../components/TaskHint';
+import { useTask } from '../../hooks/useOnboarding';
+import { landOwnRoll } from '../../lib/own-roll';
 import { Link } from '@tanstack/react-router';
 import type { CastChoice, CharacterResponse, CombatantView, EncounterView, LinkedRollRequest, RollPayload, SummonInput } from '@quest-fast/shared';
 import { ActionPanel, type ActionPanelSignal, type ActionPanelTab } from '../../components/ActionPanel';
@@ -119,7 +122,7 @@ function useOwnCharacter(campaignId: string, currentUserId: string, enabled: boo
     onSuccess: ({ event }) => {
       setLastRoll(event.payload);
       // The roll belongs to the whole table's feed; the socket brings it to everyone else.
-      mergeFeedEvent(queryClient, campaignId, event);
+      landOwnRoll(queryClient, campaignId, event);
     },
   });
   // The answer is the whole sheet: it replaces the cached one under its own
@@ -211,6 +214,7 @@ function PlayerPanel({ campaignId, currentUserId, fight, player, ownCombatant }:
   const { encounter } = fight;
   const summon = useSummon(campaignId, encounter?.id ?? null);
   const { characters, own, sheet, roll, slots, cast } = player;
+  const rollTask = useTask('roll', 'roll');
   const spellError = cast.isError ? errorMessage(cast.error) : slots.isError ? errorMessage(slots.error) : null;
 
   if (characters.isPending) return <Skeleton shape="panel" label="Carregando seu personagem…" />;
@@ -233,6 +237,10 @@ function PlayerPanel({ campaignId, currentUserId, fight, player, ownCombatant }:
         lastRoll={player.lastRoll}
         onRoll={(request) => roll.mutate(request)}
         onOpenSheet={() => setSheetOpen(true)}
+        task={rollTask.show
+          ? <TaskHint title="Faça sua primeira rolagem" body="Toque num teste da sua ficha, como Destreza ou Percepção. O servidor rola, soma o bônus e a mesa toda vê o resultado no feed."
+              dismissLabel="Agora não" onDismiss={rollTask.dismiss} />
+          : undefined}
         spellcasting={{
           pending: slots.isPending || cast.isPending,
           error: spellError,
@@ -320,7 +328,7 @@ export function TableActionPanel({ campaignId, isMaster, currentUserId, withFeed
   }, [staged, setFullscreen]);
 
   const panel = (
-    <ActionPanel className={cn(className, stage?.collapsed && 'hidden')} tab={tab} onTabChange={setTab}
+    <ActionPanel hint="table-panel" className={cn(className, stage?.collapsed && 'hidden')} tab={tab} onTabChange={setTab}
       actionsSignal={actionsSignal}
       header={<TurnHeader fight={fight} isMaster={isMaster} currentUserId={currentUserId} />}
       map={stage?.map}

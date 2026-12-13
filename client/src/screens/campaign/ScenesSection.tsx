@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { refreshOnboarding } from '../../hooks/useOnboarding';
 import { MapTrifold } from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/Button';
@@ -30,7 +31,10 @@ export function ScenesSection({ campaignId }: { campaignId: string }) {
 
   const openForTable = useMutation({
     mutationFn: (sceneId: string | null) => api.setActiveScene(campaignId, { sceneId }),
-    onSuccess: (opened) => { if (opened) mergeScene(queryClient, campaignId, opened); },
+    onSuccess: (opened) => {
+      if (opened) mergeScene(queryClient, campaignId, opened);
+      refreshOnboarding(queryClient);
+    },
     onError: failed('Não foi possível mudar o mapa da mesa'),
     // The closed scene's new version arrives by the socket; a list asked again
     // covers a socket that is down.

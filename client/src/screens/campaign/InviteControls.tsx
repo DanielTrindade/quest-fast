@@ -7,6 +7,7 @@ import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent } from '../../components/ui/dialog';
 import { api } from '../../lib/api';
 import { errorMessage } from './campaign-screen';
+import { useNoteInviteShared } from '../../hooks/useOnboarding';
 
 export function InviteDialogHost({
   campaignId,
@@ -29,6 +30,7 @@ export function InviteDialogHost({
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['campaign', campaignId] }),
   });
 
+  const shared = useNoteInviteShared();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -44,6 +46,7 @@ export function InviteDialogHost({
           onRotate={() => rotate.mutate()}
           rotating={rotate.isPending}
           rotateError={rotate.isError ? errorMessage(rotate.error) : undefined}
+          onShared={shared}
         />
       </DialogContent>
     </Dialog>

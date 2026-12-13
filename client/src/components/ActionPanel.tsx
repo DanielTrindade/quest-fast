@@ -83,7 +83,7 @@ function useNarrow() {
  * "Recolher painel" button, and `fill`: it takes the height it is given and
  * every tab scrolls inside it.
  */
-export function ActionPanel({ header, map, actions, dice, feed, chat, tab, onTabChange, actionsSignal, chatUnread, compact, fill = false, onCollapse, className }: {
+export function ActionPanel({ header, map, actions, dice, feed, chat, tab, onTabChange, actionsSignal, chatUnread, compact, fill = false, onCollapse, className, hint }: {
   header?: ReactNode;
   /** The map's tab, on the full screen only. */
   map?: ReactNode;
@@ -102,6 +102,8 @@ export function ActionPanel({ header, map, actions, dice, feed, chat, tab, onTab
   /** Shows "Recolher painel" on top. */
   onCollapse?: () => void;
   className?: string;
+  /** Where the first-visit hint points. */
+  hint?: string;
 }) {
   const content: Record<ActionPanelTab, ReactNode> = { map, actions, dice, feed, chat };
   const tabs = TABS.filter(({ id }) => content[id] !== undefined || id === 'actions' || id === 'dice');
@@ -112,7 +114,7 @@ export function ActionPanel({ header, map, actions, dice, feed, chat, tab, onTab
   const iconsOnly = compact ?? narrow;
 
   return (
-    <aside ref={ref} aria-label="Painel da mesa" data-tab={current}
+    <aside ref={ref} aria-label="Painel da mesa" data-tab={current} data-hint={hint}
       className={cn('flex min-w-0 flex-col gap-3 rounded-panel border border-border-strong bg-card p-3 edge-raised', className)}>
       {onCollapse && (
         <div className="-mb-1 flex justify-end">

@@ -511,3 +511,24 @@ export {
   type ParsedBonus,
   type RollBonusInput,
 } from './roll-bonus.ts';
+export {
+  FIRST_STEP_IDS,
+  INITIAL_ONBOARDING,
+  ONBOARDING_HINTS,
+  ONBOARDING_ROLES,
+  applyOnboardingPatch,
+  firstSteps,
+  isOnboardingHint,
+  isOnboardingRole,
+  normalizeOnboarding,
+  parseOnboardingPatch,
+  tourDue,
+  type FirstStep,
+  type FirstStepId,
+  type OnboardingFacts,
+  type OnboardingHint,
+  type OnboardingPatch,
+  type OnboardingRole,
+  type OnboardingState,
+} from './onboarding.ts';
+export type { OnboardingResponse } from './api.ts';

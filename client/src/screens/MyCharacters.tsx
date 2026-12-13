@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Plus, UserCircle } from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import type { CharacterSheet, MyCharacter, MyCharacterListResponse } from '@quest-fast/shared';
 import { Button as ActionButton } from '../components/Button';
 import { CharacterGallery } from '../components/CharacterGallery';
@@ -11,6 +11,7 @@ import { SelectField } from '../components/SelectField';
 import { Skeleton } from '../components/Skeleton';
 import { Surface } from '../components/Surface';
 import { Button } from '../components/ui/button';
+import { refreshOnboarding } from '../hooks/useOnboarding';
 import { useNotify } from '../hooks/use-notify';
 import { ApiError, api } from '../lib/api';
 import { dialogActions, eyebrow, page } from '../components/layout-styles';
@@ -95,9 +96,11 @@ function GalleryStatus({ characters, noCampaign, canCreate, onCreate }: {
  * Reading and editing share one layer: the editor replaces the sheet, and
  * closing it comes back to the gallery.
  */
-function SheetLayer({ viewing, editing, currentUserId, onClose, onEdit, onEditDone, onChanged }: {
+function SheetLayer({ viewing, editing, currentUserId, onClose, onEdit, onEditDone, onChanged, onCreated }: {
   viewing: MyCharacter | null; editing: Editing | null; currentUserId: string;
   onClose: () => void; onEdit: (editing: Editing) => void; onEditDone: () => void; onChanged: (campaignId: string) => void;
+  /** A new character was saved; the first steps use it to go on to the table. */
+  onCreated?: (campaignId: string) => void;
 }) {
   const notify = useNotify();
   if (editing) {
@@ -107,6 +110,7 @@ function SheetLayer({ viewing, editing, currentUserId, onClose, onEdit, onEditDo
         onOpenChange={(open) => { if (!open) onEditDone(); }}
         onSaved={() => {
           onChanged(editing.campaignId);
+          if (creating) onCreated?.(editing.campaignId);
           notify(creating
             ? { variant: 'success', title: 'Personagem criado', description: 'A mesa da campanha já pode ver a ficha.' }
             : { variant: 'success', title: 'Ficha salva', description: 'As alterações já valem na mesa.' });
@@ -133,7 +137,8 @@ function SheetLayer({ viewing, editing, currentUserId, onClose, onEdit, onEditDo
  * is for looking and managing (create, edit, portrait, delete, activate);
  * rolling and spending the turn happen on the campaign's table.
  */
-export function MyCharacters({ currentUserId }: { currentUserId: string }) {
+/** `startFor` opens the new-character form for that campaign, as the first steps do. */
+export function MyCharacters({ currentUserId, startFor }: { currentUserId: string; startFor?: string }) {
   const queryClient = useQueryClient();
   const notify = useNotify();
   const characters = useQuery({ queryKey: MY_CHARACTERS, queryFn: api.myCharacters });
@@ -141,13 +146,15 @@ export function MyCharacters({ currentUserId }: { currentUserId: string }) {
   const [selectedId, setSelectedId] = useState('');
   const [choosing, setChoosing] = useState(false);
   const [viewing, setViewing] = useState<MyCharacter | null>(null);
-  const [editing, setEditing] = useState<Editing | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(() => (startFor ? { campaignId: startFor, character: null } : null));
+  const navigate = useNavigate();
 
   // The gallery and the campaign's own caches show the same sheets.
   const reload = (campaignId: string) => {
     void queryClient.invalidateQueries({ queryKey: MY_CHARACTERS });
     void queryClient.invalidateQueries({ queryKey: ['characters', campaignId] });
     void queryClient.invalidateQueries({ queryKey: ['character', campaignId] });
+    refreshOnboarding(queryClient);
   };
 
   const activate = useMutation({
@@ -207,7 +214,11 @@ export function MyCharacters({ currentUserId }: { currentUserId: string }) {
       )}
 
       <SheetLayer viewing={viewing} editing={editing} currentUserId={currentUserId}
-        onClose={() => setViewing(null)} onEdit={setEditing} onEditDone={() => setEditing(null)} onChanged={reload} />
+        onClose={() => setViewing(null)} onEdit={setEditing} onEditDone={() => setEditing(null)} onChanged={reload}
+        onCreated={(campaignId) => {
+          // Opened from the first steps: the next one is the first roll, at that table.
+          if (campaignId === startFor) void navigate({ to: '/campaigns/$campaignId/table', params: { campaignId } });
+        }} />
     </main>
   );
 }

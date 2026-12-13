@@ -8,6 +8,7 @@ import { Skeleton } from '../../components/Skeleton';
 import { Surface } from '../../components/Surface';
 import { useCampaignSocketStatus } from '../../hooks/useCampaignSocket';
 import { useNotify } from '../../hooks/use-notify';
+import { useFirstRollId } from '../../hooks/useOnboarding';
 import { ApiError, api } from '../../lib/api';
 import { mergeFeedEvent } from '../../lib/feed-cache';
 import { useRollBonus } from '../../lib/roll-bonus-context';
@@ -42,6 +43,7 @@ function FeedHeading({ framed }: { framed: boolean }) {
 export function SessionFeed({ campaignId, currentUserId, framed = true }: { campaignId: string; currentUserId: string; framed?: boolean }) {
   const queryClient = useQueryClient();
   const feed = useQuery({ queryKey: ['feed', campaignId], queryFn: () => api.feed(campaignId) });
+  const firstRollId = useFirstRollId();
 
   // Older pages are merged into the same cache the socket appends to, so the
   // live tail and the loaded past stay one list.
@@ -114,7 +116,7 @@ export function SessionFeed({ campaignId, currentUserId, framed = true }: { camp
             <ol data-slot="feed-list" className="m-0 list-none p-0 [&>li]:py-3 [&>li+li]:border-t [&>li+li]:border-border">
               {events.map((event) => (
                 <li key={event.id}>
-                  <FeedEventCard event={event} pending={rollDamage.isPending}
+                  <FeedEventCard event={event} firstRoll={event.id === firstRollId} pending={rollDamage.isPending}
                     onRollDamage={event.userId === currentUserId ? (eventId) => rollDamage.mutate(eventId) : undefined} />
                 </li>
               ))}

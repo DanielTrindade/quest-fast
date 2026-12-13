@@ -20,6 +20,8 @@ import { formatDate } from '../../lib/format';
 import { cn } from '../../lib/utils';
 import { CampaignPage } from './CampaignPage';
 import { errorMessage, useCampaignScreen } from './campaign-screen';
+import { useNoteInviteShared } from '../../hooks/useOnboarding';
+import { OnboardingTrail } from '../Onboarding';
 
 const rosterRow = 'col-span-full grid grid-cols-subgrid @max-[480px]:grid-cols-[40px_minmax(0,1fr)] [&>[data-slot=badge]]:col-start-3 [&>[data-slot=badge]]:justify-self-start [&>button]:col-start-4 [&>button]:justify-self-start @max-[480px]:[&>[data-slot=badge]]:col-start-2 @max-[480px]:[&>button]:col-start-2';
 
@@ -168,8 +170,9 @@ function Invite({ campaignId, campaign }: { campaignId: string; campaign: Campai
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['campaign', campaignId] }),
   });
   const code = campaign.inviteCode;
+  const shared = useNoteInviteShared();
   return (
-    <InviteHero link={window.location.origin + invitePath(code)} code={code} campaignName={campaign.name}
+    <InviteHero onShared={shared} link={window.location.origin + invitePath(code)} code={code} campaignName={campaign.name}
       previewUrl={`/api/invites/${encodeURIComponent(code)}/card.png`}
       onRotate={() => rotate.mutate()} rotating={rotate.isPending}
       rotateError={rotate.isError ? errorMessage(rotate.error) : undefined} />
@@ -208,6 +211,8 @@ export function CampaignPlayers({ campaignId }: { campaignId: string }) {
       title="Jogadores"
       actions={<PlayersActions campaignId={campaignId} />}
     >
+      {/* The master arrives here right after creating the campaign; the next step shows once the invite is out. */}
+      <OnboardingTrail campaignId={campaignId} masterOnly here={['invite']} className="mb-6" />
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-6 @min-[1000px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         {campaign.data && inviteCode && <Invite campaignId={campaignId} campaign={{ ...campaign.data, inviteCode }} />}
         <section data-slot="campaign-admin" className="grid min-w-0 max-w-[760px] gap-4" aria-labelledby="members-title">

@@ -46,3 +46,5 @@
 /* Sonner stretches the phone toaster with width: 100% plus side offsets; that
    only stays inside a fixed viewport, not inside a frame. */
 @media (max-width: 600px) { .theme-frame [data-sonner-toaster] { width: auto; } }
+/* The first-visit hint is fixed to the viewport in the app; each frame keeps its own. */
+.theme-frame [data-slot="screen-hint"] { position: absolute; }
