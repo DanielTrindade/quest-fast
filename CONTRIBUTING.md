@@ -224,7 +224,7 @@ outro PR. Quem abre o PR responde pelo código.
 ## Revisão automática
 
 Todo PR recebe um review automático do [Pullfrog](docs/pullfrog.md): um
-primeiro parecer do DeepSeek, validado e publicado pelo Codex GPT-6.1 Sol (ou
+primeiro parecer do DeepSeek, validado e publicado pelo Codex GPT-6.2 Sol (ou
 pelo Claude Opus, se o Codex estiver sem cota). Em mudanças de frontend ele sobe o
 Storybook e confere telas no Chrome headless. Ele também corrige o PR quando
 um review pede mudança, quando o CI quebra ou quando alguém comenta

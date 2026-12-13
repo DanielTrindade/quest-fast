@@ -28,7 +28,7 @@ mesmo provedor). A cadeia fica em
 | Passo | Modelo | Esforço | Assinatura | Papel |
 | --- | --- | --- | --- | --- |
 | 1 | `opencode-go/deepseek-v4.1-flash` | `max` | OpenCode Go | primeiro parecer; não publica nada |
-| 2 | `openai/gpt-6.1-sol` | `high` | ChatGPT (Codex) | revisa, corrige, aprova ou não |
+| 2 | `openai/gpt-6.2-sol` | `high` | ChatGPT (Codex) | revisa, corrige, aprova ou não |
 | 3 | `anthropic/claude-opus-5-5` | `high` | Claude Pro/Max | só roda se o passo 2 falhar |
 
 - O payload do Pullfrog (`inputs.prompt`) precisa chegar intacto à action;
