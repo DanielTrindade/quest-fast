@@ -8,34 +8,30 @@ import { useCampaignScreen } from './campaign-screen';
 import { CombatSection } from './CombatSection';
 import { ScenesSection } from './ScenesSection';
 import { TaskHint } from '../../components/TaskHint';
-import { tourOpen, useOnboarding, useTask, useUpdateOnboarding } from '../../hooks/useOnboarding';
+import { tourOpen, useOnboarding, useUpdateOnboarding } from '../../hooks/useOnboarding';
+import { prepTask } from '../../lib/prep-task';
 import { sceneListQuery } from '../../lib/scene-cache';
 
 /**
- * The scenes, with the tasks that belong to them: send the first map (a first
- * step), then open it when the session starts. Opening waits for the session
- * day, so it is only a task here, not a step of the trail. "Agora não" or
- * "Deixar para a sessão" puts both aside.
+ * The scenes, with the tasks that belong to them (see `prepTask`): send the
+ * first map, then open it when the session starts. "Agora não" or "Deixar
+ * para a sessão" puts both aside.
  */
 function PrepScenes({ campaignId }: { campaignId: string }) {
   const { masterWrites } = useCampaignScreen(campaignId);
-  const send = useTask('scene', 'prep');
   const scenes = useQuery(sceneListQuery(campaignId));
   const onboarding = useOnboarding();
   const update = useUpdateOnboarding();
   const data = onboarding.data;
-  const list = scenes.data?.scenes ?? [];
-  const open = {
-    show: data !== undefined && !tourOpen(data) && !data.onboarding.hintsSeen.includes('prep')
-      && list.length > 0 && !list.some((scene) => scene.active),
-    dismiss: () => update.mutate({ hintSeen: 'prep' }),
-  };
-  const task = !masterWrites ? null : send.show
+  const guiding = data !== undefined && !tourOpen(data) && !data.onboarding.hintsSeen.includes('prep');
+  const which = prepTask({ writes: masterWrites, guiding, scenes: scenes.data?.scenes });
+  const dismiss = () => update.mutate({ hintSeen: 'prep' });
+  const task = which === 'send-map'
     ? <TaskHint title="Envie o mapa da primeira cena" body="Uma imagem com o grid do lugar. Os jogadores só veem a cena quando você abrir para a mesa."
-        dismissLabel="Agora não" onDismiss={send.dismiss} />
-    : open.show
+        dismissLabel="Agora não" onDismiss={dismiss} />
+    : which === 'open-scene'
       ? <TaskHint title="Abra a cena quando a sessão começar" body="Ela aparece na Mesa de todos na hora. Até lá, só você vê o mapa."
-          dismissLabel="Deixar para a sessão" onDismiss={open.dismiss} />
+          dismissLabel="Deixar para a sessão" onDismiss={dismiss} />
       : null;
   return (
     <div className="grid min-w-0 gap-3">

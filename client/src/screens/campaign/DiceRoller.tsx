@@ -4,13 +4,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { isSingleD20, parseDiceExpression, type RollMode } from '@quest-fast/shared';
 import { Button } from '../../components/Button';
 import { DiceResult } from '../../components/DiceResult';
-import { noteRoll } from '../../hooks/useOnboarding';
+import { landOwnRoll } from '../../lib/own-roll';
 import { Field } from '../../components/Field';
 import { QuickDice } from '../../components/QuickDice';
 import { RollModeControl } from '../../components/RollModeControl';
 import { Surface } from '../../components/Surface';
 import { ApiError, api } from '../../lib/api';
-import { mergeFeedEvent } from '../../lib/feed-cache';
 import { checkLabel } from '../../components/ui/segmented';
 import { sectionHeading, stack } from '../../components/layout-styles';
 
@@ -38,8 +37,7 @@ export function DiceRoller({ campaignId, isMaster, framed = true }: { campaignId
       setExpression('');
       setLastExpression(event.payload.expression);
       // The just-created event belongs to the session feed for the table.
-      mergeFeedEvent(queryClient, campaignId, event);
-      noteRoll(queryClient, event.id);
+      landOwnRoll(queryClient, campaignId, event);
     },
   });
 

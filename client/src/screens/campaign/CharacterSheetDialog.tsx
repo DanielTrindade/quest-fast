@@ -5,11 +5,11 @@ import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { Skeleton } from '../../components/Skeleton';
 import { ApiError, api } from '../../lib/api';
-import { mergeFeedEvent } from '../../lib/feed-cache';
 import { useRollBonus } from '../../lib/roll-bonus-context';
 import { TableRollBonusBar } from './RollBonusProvider';
 import { CharacterSheetView, type SheetContext } from './CharacterSheetView';
 import { dialogSheet, stack } from '../../components/layout-styles';
+import { landOwnRoll } from '../../lib/own-roll';
 
 function errorMessage(error: unknown) {
   return error instanceof ApiError ? error.message : 'Algo deu errado. Tente novamente.';
@@ -64,7 +64,7 @@ export function CharacterSheetDialog({
       setLastRoll(response.event.payload);
       // The roll belongs to the session feed for the whole table; merging it
       // here shows the roller's own event even before the socket push lands.
-      mergeFeedEvent(queryClient, campaignId, response.event);
+      landOwnRoll(queryClient, campaignId, response.event);
     },
   });
   // Play state saves on its own route; the answer is the whole sheet, and the

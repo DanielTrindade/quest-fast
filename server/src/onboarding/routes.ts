@@ -90,8 +90,15 @@ export function onboardingRoutes() {
     const { db } = c.var.deps;
     const patch = parseOnboardingPatch(await c.req.json().catch(() => undefined));
     if (!patch) return c.json({ error: 'Pedido inválido para o onboarding.' }, 422);
-    const next = applyOnboardingPatch(normalizeOnboarding(c.var.user.onboarding), patch, new Date());
-    db.update(users).set({ onboarding: next }).where(eq(users.id, c.var.user.id)).run();
+    // The session's copy of the user was read before the body arrived, so two
+    // patches in flight would both start from it and the last write would drop
+    // the other. Read, apply and write again in one synchronous transaction.
+    const next = db.transaction((tx) => {
+      const row = tx.select({ onboarding: users.onboarding }).from(users).where(eq(users.id, c.var.user.id)).get();
+      const updated = applyOnboardingPatch(normalizeOnboarding(row?.onboarding), patch, new Date());
+      tx.update(users).set({ onboarding: updated }).where(eq(users.id, c.var.user.id)).run();
+      return updated;
+    });
     return c.json(response(db, c.var.user.id, next));
   });
 

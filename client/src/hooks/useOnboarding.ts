@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { applyOnboardingPatch, tourDue, type FirstStepId, type OnboardingHint, type OnboardingPatch, type OnboardingResponse } from '@quest-fast/shared';
 import { api } from '../lib/api';
+import { subscribeFirstRoll, tabStore } from '../lib/own-roll';
 
 const KEY = ['onboarding'];
 
@@ -49,34 +50,9 @@ export function refreshOnboarding(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: KEY });
 }
 
-const FIRST_ROLL = 'qf-first-roll';
-const firstRollListeners = new Set<() => void>();
-
-function readFirstRoll(): string | null {
-  try { return sessionStorage.getItem(FIRST_ROLL); } catch { return null; }
-}
-
-/**
- * A roll that lands while the trail still waits for the first one is marked
- * in the feed. The mark lives in this tab only: the server keeps the fact,
- * and the moment is for whoever just rolled.
- */
-export function noteRoll(queryClient: QueryClient, eventId: string) {
-  const data = queryClient.getQueryData<OnboardingResponse>(KEY);
-  const waiting = data?.steps.some((step) => step.id === 'roll' && !step.done) ?? false;
-  if (waiting && !readFirstRoll()) {
-    try { sessionStorage.setItem(FIRST_ROLL, eventId); } catch { /* the mark is a nicety; the roll already counted */ }
-    firstRollListeners.forEach((listener) => listener());
-  }
-  refreshOnboarding(queryClient);
-}
-
+/** The event that got the first-roll mark in this tab, if any (see `landOwnRoll`). */
 export function useFirstRollId() {
-  return useSyncExternalStore(
-    (listener) => { firstRollListeners.add(listener); return () => { firstRollListeners.delete(listener); }; },
-    readFirstRoll,
-    () => null,
-  );
+  return useSyncExternalStore(subscribeFirstRoll, tabStore.get, () => null);
 }
 
 let welcomeAsked = false;

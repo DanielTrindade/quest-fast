@@ -150,3 +150,17 @@ test('an archived campaign is not where the first steps lead', async () => {
   assert.equal((await read(lia)).masterCampaignId, null);
   assert.ok(!done(player).includes('join'));
 });
+
+test('patches in flight at the same time keep each other\'s changes', async () => {
+  const { lia } = await setup();
+  const responses = await Promise.all([
+    patch(lia, { role: 'master', tourCompleted: true }),
+    patch(lia, { hintSeen: 'table' }),
+    patch(lia, { hintSeen: 'world' }),
+  ]);
+  assert.deepEqual(responses.map((response) => response.status), [200, 200, 200]);
+  const state = (await read(lia)).onboarding;
+  assert.equal(state.role, 'master');
+  assert.ok(state.tourCompletedAt);
+  assert.deepEqual([...state.hintsSeen].sort(), ['table', 'world']);
+});

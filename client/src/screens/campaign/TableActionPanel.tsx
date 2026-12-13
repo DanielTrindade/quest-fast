@@ -1,7 +1,8 @@
 import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { TaskHint } from '../../components/TaskHint';
-import { noteRoll, useTask } from '../../hooks/useOnboarding';
+import { useTask } from '../../hooks/useOnboarding';
+import { landOwnRoll } from '../../lib/own-roll';
 import { Link } from '@tanstack/react-router';
 import type { CastChoice, CharacterResponse, CombatantView, EncounterView, LinkedRollRequest, RollPayload, SummonInput } from '@quest-fast/shared';
 import { ActionPanel, type ActionPanelSignal, type ActionPanelTab } from '../../components/ActionPanel';
@@ -121,8 +122,7 @@ function useOwnCharacter(campaignId: string, currentUserId: string, enabled: boo
     onSuccess: ({ event }) => {
       setLastRoll(event.payload);
       // The roll belongs to the whole table's feed; the socket brings it to everyone else.
-      mergeFeedEvent(queryClient, campaignId, event);
-      noteRoll(queryClient, event.id);
+      landOwnRoll(queryClient, campaignId, event);
     },
   });
   // The answer is the whole sheet: it replaces the cached one under its own

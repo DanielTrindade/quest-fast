@@ -355,7 +355,9 @@ ação acontece. Não há tour de telas nem vídeos.
   entrar numa leva a ela; criar o personagem pela trilha leva à Mesa.
 - `PATCH /api/me/onboarding` aceita só `role`, `tourCompleted`, `hintSeen`,
   `inviteShared` e `restartTour`; qualquer outra chave é 422. Não há rota para
-  ler ou mudar o onboarding de outra conta.
+  ler ou mudar o onboarding de outra conta. O patch relê o estado gravado e
+  grava numa transação síncrona, então dois patches simultâneos (duas dicas
+  dispensadas ao mesmo tempo) não apagam um ao outro.
 
 ### Rolagem e feed ao vivo
 

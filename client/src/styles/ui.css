@@ -16,8 +16,8 @@
   html:has([data-slot="shell"]) { scroll-behavior: smooth; }
 }
 
-/* Parte da tela apontada pela dica da primeira visita (ScreenHint): o
-   contorno fecha sobre a parte, em vez de aparecer de repente. */
+/* The part of the screen a first-visit hint or a task points at
+   (ScreenHint, TaskHint): the outline closes in on it instead of popping in. */
 [data-hint] {
   outline: 2px solid transparent;
   outline-offset: 12px;
