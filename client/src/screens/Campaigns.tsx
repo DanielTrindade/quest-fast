@@ -13,6 +13,7 @@ import { Surface } from '../components/Surface';
 import { ApiError, api } from '../lib/api';
 import { dialogActions, eyebrow, page, stack } from '../components/layout-styles';
 import { cn } from '../lib/utils';
+import { refreshOnboarding } from '../hooks/useOnboarding';
 
 /** Visible copy stays in Portuguese — it is what the table reads. */
 function errorMessage(error: unknown) {
@@ -21,18 +22,21 @@ function errorMessage(error: unknown) {
 
 function CreateCampaign() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
 
   const create = useMutation({
     mutationFn: () => api.createCampaign(name, description),
-    onSuccess: () => {
+    onSuccess: (campaign) => {
       setOpen(false);
       setName('');
       setDescription('');
-      // The list is the only cache this mutation makes stale.
       queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      refreshOnboarding(queryClient);
+      // A new table starts by calling the group, so the master lands on the invite.
+      void navigate({ to: '/campaigns/$campaignId/players', params: { campaignId: campaign.id } });
     },
   });
 
@@ -90,6 +94,7 @@ function CreateCampaign() {
 
 function JoinByCode() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState('');
 
@@ -99,11 +104,13 @@ function JoinByCode() {
 
   const join = useMutation({
     mutationFn: () => api.joinCampaign(code),
-    onSuccess: () => {
+    onSuccess: (campaign) => {
       setOpen(false);
       setCode('');
-      // The joined campaign has to appear in the list.
       queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      refreshOnboarding(queryClient);
+      // Like the invite link: whoever joins goes to the table they joined.
+      void navigate({ to: '/campaigns/$campaignId', params: { campaignId: campaign.id } });
     },
   });
 

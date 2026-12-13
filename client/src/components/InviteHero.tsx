@@ -48,7 +48,7 @@ function LinkPreview({ src, campaignName }: { src: string; campaignName: string 
  * into and, for the master, a new link. Only the master gets it: the server
  * sends the code to no one else.
  */
-export function InviteHero({ link, code, campaignName, previewUrl, onRotate, rotating = false, rotateError, copy }: {
+export function InviteHero({ link, code, campaignName, previewUrl, onRotate, rotating = false, rotateError, copy = (text) => navigator.clipboard.writeText(text), onShared }: {
   link: string;
   code: string;
   campaignName: string;
@@ -58,6 +58,8 @@ export function InviteHero({ link, code, campaignName, previewUrl, onRotate, rot
   rotating?: boolean;
   rotateError?: string;
   copy?: (value: string) => Promise<void>;
+  /** The link left the screen: copied, or sent to WhatsApp. */
+  onShared?: () => void;
 }) {
   const id = useId();
   return (
@@ -69,13 +71,13 @@ export function InviteHero({ link, code, campaignName, previewUrl, onRotate, rot
         </div>
 
         <div className="grid min-w-0 gap-3">
-          <CopyField value={link} label="Link de convite" spaced={false} copy={copy}
+          <CopyField value={link} label="Link de convite" spaced={false} copy={async (value) => { await copy(value); onShared?.(); }}
             idleText="Compartilhe este link para convidar alguém."
             copiedText="Link copiado. Compartilhe com sua mesa."
             errorText="Não foi possível copiar. Selecione o link e copie manualmente." />
           <div>
             <LinkButton asChild variant="secondary" className="max-w-full whitespace-normal text-center">
-              <a href={whatsAppShareUrl(campaignName, link)} target="_blank" rel="noopener noreferrer">
+              <a href={whatsAppShareUrl(campaignName, link)} target="_blank" rel="noopener noreferrer" onClick={onShared}>
                 <WhatsappLogo size={18} aria-hidden="true" />Compartilhar no WhatsApp<span className="sr-only"> (abre em nova aba)</span>
               </a>
             </LinkButton>

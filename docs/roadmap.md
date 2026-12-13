@@ -3,7 +3,7 @@
 O que já existe, o que vem a seguir e o que está em aberto. Atualize este
 arquivo no PR que entrega ou muda o escopo de uma etapa.
 
-Atualizado em 2026-11-27.
+Atualizado em 2026-12-04.
 
 ## Entregue
 
@@ -38,6 +38,17 @@ Atualizado em 2026-11-27.
   Sem sessão, o login devolve à página do convite e a entrada é automática.
   O mestre troca o link (o antigo para de valer) e, ao remover um jogador, ele
   fica bloqueado até ser liberado na lista de bloqueados.
+- **Onboarding:** ensina pela ação, nas telas de verdade. A conta nova sem
+  mesa vê uma tela de boas-vindas com uma pergunta (jogar, mestrar ou os dois),
+  que define os primeiros passos. Eles aparecem numa linha de "próximo passo"
+  dentro da campanha, com passos que só dependem da pessoa: o jogador entra na
+  mesa, traz o personagem (o editor abre ligado à campanha e, ao salvar, leva à
+  Mesa) e faz a primeira rolagem; o mestre cria a campanha (e cai na tela do
+  convite), envia o convite e prepara a primeira cena. As telas pedem a próxima ação no lugar dela (a Mesa pede a
+  rolagem; o Preparo, o mapa e depois a abertura), e a primeira rolagem ganha
+  uma marca no feed. A Mesa do mestre e o Mundo têm uma dica na primeira
+  visita. Quem chega por convite vai direto para a mesa, sem as boas-vindas. As
+  contas criadas antes do onboarding só veem a dica do Mundo.
 
 ### Fase 2 — combate e bestiário
 
@@ -485,6 +496,11 @@ antes de o resumo da #187 depender do feed antigo.
   passo, sem virar motor de regras (#190); notas privadas do personagem
   (#191); inventário do grupo (#192). (Gastar espaço de magia ao conjurar
   entrou pela #110.)
+- **Mesa de treino:** uma campanha de demonstração, com ficha, monstro e
+  mapa prontos, para a pessoa rolar, atacar e mover um token sem afetar
+  nenhuma mesa real. Seria o passo seguinte do onboarding ("Treinar um
+  combate" nos primeiros passos). Pede seed por usuário, feed isolado e
+  limpeza; sem compromisso de entrega.
 - **Campo de batalha (além da fase 4):** régua de distância no padrão 5e
   (#193); tamanho de criatura ocupando as casas certas (#194); ping e desenho
   temporário no mapa (#195); a área pré-selecionar os alvos do ataque com

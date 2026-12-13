@@ -14,6 +14,7 @@ import {
   type SceneView,
   type CombatantView,
   type EncounterView,
+  type OnboardingResponse,
   type PublicUser,
   type Role,
   type SessionEvent,
@@ -471,6 +472,13 @@ function openScene(state: DataState, master: boolean, withMap: boolean): SceneVi
   };
 }
 
+const SEEN_ONBOARDING: OnboardingResponse = {
+  onboarding: { role: 'master', tourCompletedAt: '2026-11-01T20:00:00.000Z', hintsSeen: ['table', 'prep', 'world', 'roll', 'first-steps'], inviteSharedAt: null },
+  steps: [],
+  playerCampaignId: null,
+  masterCampaignId: CAMPAIGN_ID,
+};
+
 export function respond(state: DataState, role: Role, method: string, path: string, invite?: InviteScenario, withMap = true): Reply {
   const data = DATASETS[state];
   const master = role === 'master';
@@ -479,6 +487,11 @@ export function respond(state: DataState, role: Role, method: string, path: stri
   if (method === 'POST' && path === '/api/campaigns/join') {
     const campaign = data.campaigns.find((item) => item.id === CAMPAIGN_ID);
     return { status: 201, body: { id: CAMPAIGN_ID, name: campaign?.name ?? 'Mesa', role: 'player' } };
+  }
+  // The lab shows the app as someone who already took the tour; the tour and
+  // the hints have their own stories under Onboarding.
+  if (path === '/api/me/onboarding' && (method === 'GET' || method === 'PATCH')) {
+    return { status: 200, body: SEEN_ONBOARDING };
   }
   if (method !== 'GET') return { status: 422, body: { error: 'Ação desativada no laboratório de dados.' } };
 

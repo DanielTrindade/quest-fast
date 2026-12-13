@@ -25,6 +25,7 @@ import {
   type DeathSaves,
   type HitDie,
   type MultiPolygon,
+  type OnboardingState,
   type SaveBonuses,
   type Skill,
   type Spell,
@@ -47,6 +48,10 @@ export const users = sqliteTable(
     discordId: text('discord_id').notNull(),
     name: text('name').notNull(),
     avatarUrl: text('avatar_url'),
+    onboarding: text('onboarding', { mode: 'json' })
+      .$type<OnboardingState>()
+      .notNull()
+      .default({ role: null, tourCompletedAt: null, hintsSeen: [], inviteSharedAt: null }),
     createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(now),
     updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull().default(now),
   },

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, waitFor, fn, userEvent, within } from 'storybook/test';
 import type { CampaignArchivePayload, CampaignArchiveSessionEvent, CombatSessionEvent, RollSessionEvent, SessionEvent, SpellCastPayload, SpellCastSessionEvent, UnknownSessionEvent } from '@quest-fast/shared';
 import { FeedEventCard } from '../components/FeedEventCard';
 
@@ -160,10 +160,10 @@ function reads(text: string): Story['play'] {
   };
 }
 
-function Frame({ event, onRollDamage }: { event: SessionEvent; onRollDamage?: (eventId: string) => void }) {
+function Frame({ event, onRollDamage, firstRoll }: { event: SessionEvent; onRollDamage?: (eventId: string) => void; firstRoll?: boolean }) {
   return (
     <ol className="m-0 list-none p-0 [&>li]:py-3 [&>li+li]:border-t [&>li+li]:border-border" style={{ maxWidth: 420 }}>
-      <li><FeedEventCard event={event} onRollDamage={onRollDamage} /></li>
+      <li><FeedEventCard event={event} firstRoll={firstRoll} onRollDamage={onRollDamage} /></li>
     </ol>
   );
 }
@@ -297,6 +297,16 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Pericia: Story = { name: 'Perícia' };
+/** The account's first roll at a table, marked once in this tab. */
+export const PrimeiraRolagem: Story = {
+  name: 'Primeira rolagem na mesa',
+  args: { firstRoll: true },
+  // The mark fades in once (`starting:`), so it is checked after the entrance.
+  play: async ({ canvasElement }) => {
+    const [region] = within(canvasElement).getAllByRole('region', { name: /^Tema / });
+    await waitFor(() => expect(within(region!).getByText('Sua primeira rolagem na mesa')).toBeVisible());
+  },
+};
 export const Ataque: Story = { args: { event: attack } };
 export const Secreta: Story = { args: { event: secret } };
 export const CombateIniciado: Story = { name: 'Combate iniciado', args: { event: combatStarted } };

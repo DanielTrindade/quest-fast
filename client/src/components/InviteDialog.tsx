@@ -13,6 +13,8 @@ type InviteDialogProps = {
   onRotate: () => void;
   rotating?: boolean;
   rotateError?: string;
+  /** The link left the screen: copied, or sent to WhatsApp. */
+  onShared?: () => void;
 };
 
 /** "Gerar novo link", in two steps: the old link stops working. */
@@ -50,7 +52,7 @@ export function RotateArea({ code, onRotate, rotating = false, rotateError }: Pi
   </div>;
 }
 
-export function InviteDialog({ link, code, campaignName, onRotate, rotating = false, rotateError }: InviteDialogProps) {
+export function InviteDialog({ link, code, campaignName, onRotate, rotating = false, rotateError, onShared }: InviteDialogProps) {
   return <>
     <DialogHeader>
       <DialogTitle>Reúna sua mesa</DialogTitle>
@@ -58,11 +60,12 @@ export function InviteDialog({ link, code, campaignName, onRotate, rotating = fa
     </DialogHeader>
     <div className="grid min-w-0 gap-4">
       <CopyField value={link} label="Link de convite" spaced={false}
+        copy={async (value) => { await navigator.clipboard.writeText(value); onShared?.(); }}
         idleText="Compartilhe este link para convidar alguém."
         copiedText="Link copiado. Compartilhe com sua mesa."
         errorText="Não foi possível copiar. Selecione o link e copie manualmente." />
       <LinkButton asChild className="w-full whitespace-normal text-center">
-        <a href={whatsAppShareUrl(campaignName, link)} target="_blank" rel="noopener noreferrer">
+        <a href={whatsAppShareUrl(campaignName, link)} target="_blank" rel="noopener noreferrer" onClick={onShared}>
           <WhatsappLogo size={18} aria-hidden="true" />Compartilhar no WhatsApp<span className="sr-only"> (abre em nova aba)</span>
         </a>
       </LinkButton>

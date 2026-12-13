@@ -15,3 +15,18 @@
 @media (prefers-reduced-motion: no-preference) {
   html:has([data-slot="shell"]) { scroll-behavior: smooth; }
 }
+
+/* Parte da tela apontada pela dica da primeira visita (ScreenHint): o
+   contorno fecha sobre a parte, em vez de aparecer de repente. */
+[data-hint] {
+  outline: 2px solid transparent;
+  outline-offset: 12px;
+  border-radius: var(--radius-panel);
+}
+[data-hint-active] {
+  outline-color: var(--color-focus-ring);
+  outline-offset: 6px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-hint] { transition: outline-color var(--duration-settle) var(--ease-settle), outline-offset var(--duration-settle) var(--ease-settle); }
+}

@@ -7,6 +7,7 @@ import type { AreaColor, AreaGeometry, AreaShape } from './areas.ts';
 import type { GridSettings, TokenKind } from './battlefield.ts';
 import type { SceneFog } from './fog.ts';
 import type { ChatMessageView } from './chat.ts';
+import type { FirstStep, OnboardingState } from './onboarding.ts';
 import type { AttackCost, TurnBudget, TurnSpend } from './turn.ts';
 import type { SaveBonuses, SaveEffect, SaveRoll } from './attack.ts';
 import type { ActiveCondition, COMBATANT_SOURCES, CombatReminder, ENCOUNTER_STATUSES, HealthBand, HpOperation } from './combat.ts';
@@ -86,6 +87,14 @@ export type CampaignBan = {
 };
 
 export type MeResponse = { user: PublicUser };
+
+/** The campaign ids let the first steps link to where each one is done. */
+export type OnboardingResponse = {
+  onboarding: OnboardingState;
+  steps: FirstStep[];
+  playerCampaignId: string | null;
+  masterCampaignId: string | null;
+};
 export type CampaignsResponse = { campaigns: CampaignSummary[] };
 export type MembersResponse = { members: CampaignMember[] };
 export type BansResponse = { bans: CampaignBan[] };

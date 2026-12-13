@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { isSingleD20, parseDiceExpression, type RollMode } from '@quest-fast/shared';
 import { Button } from '../../components/Button';
 import { DiceResult } from '../../components/DiceResult';
+import { noteRoll } from '../../hooks/useOnboarding';
 import { Field } from '../../components/Field';
 import { QuickDice } from '../../components/QuickDice';
 import { RollModeControl } from '../../components/RollModeControl';
@@ -38,6 +39,7 @@ export function DiceRoller({ campaignId, isMaster, framed = true }: { campaignId
       setLastExpression(event.payload.expression);
       // The just-created event belongs to the session feed for the table.
       mergeFeedEvent(queryClient, campaignId, event);
+      noteRoll(queryClient, event.id);
     },
   });
 

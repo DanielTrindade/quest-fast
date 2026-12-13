@@ -187,6 +187,35 @@ function RollOutcome({ name, rolling, rollError, lastRoll }: { name: string; rol
  * and death saves; otherwise the character with its attacks. Then the quick
  * tests of the sheet. Only asks; the server rolls and authorizes.
  */
+/** The sheet's quick tests, or why they are not here yet; a first-steps task sits on top and outlines them. */
+function SheetTests({ sheet, sheetError, retryingSheet, onRetrySheet, rolling, onRoll, task }: {
+  sheet?: CharacterSheet;
+  sheetError: string | null;
+  retryingSheet: boolean;
+  onRetrySheet?: () => void;
+  rolling: boolean;
+  onRoll: (request: LinkedRollRequest) => void;
+  task?: ReactNode;
+}) {
+  if (sheet) {
+    return <>
+      {task}
+      <div data-hint="quick-tests" data-hint-active={task ? '' : undefined} className="min-w-0 rounded-control">
+        <QuickTests sheet={sheet} pending={rolling} onRoll={onRoll} />
+      </div>
+    </>;
+  }
+  if (sheetError) {
+    return (
+      <div className="grid justify-items-start gap-3">
+        <p role="alert" className="m-0 text-small text-danger-text">{sheetError}</p>
+        {onRetrySheet && <Button variant="secondary" loading={retryingSheet} onClick={onRetrySheet}>Tentar novamente</Button>}
+      </div>
+    );
+  }
+  return <Skeleton shape="panel" label="Carregando a ficha…" />;
+}
+
 /** Slots to spend or spells that spend them: cantrips alone need no section. */
 function hasMagic(sheet: CharacterSheet): boolean {
   return sheet.spellSlots.some((slot) => slot.total > 0) || sheet.spells.some((spell) => spell.level >= 1);
@@ -208,6 +237,7 @@ export function PlayerActions({
   galleryAction,
   spellcasting,
   summons,
+  task,
 }: {
   /** Null when the player has no active character in this campaign. */
   character: PlayerCharacter | null;
@@ -227,6 +257,8 @@ export function PlayerActions({
   onOpenSheet: () => void;
   /** Where to activate a character: the account gallery. */
   galleryAction: ReactNode;
+  /** A first-steps task about the quick tests, shown right above them, which it outlines. */
+  task?: ReactNode;
   /** Slots adjusted by hand and spells cast; without it, the section stays out. */
   spellcasting?: {
     pending: boolean;
@@ -288,16 +320,8 @@ export function PlayerActions({
       )}
 
       <div className="grid min-w-0 gap-3 border-t border-border pt-4">
-        {sheet
-          ? <QuickTests sheet={sheet} pending={rolling} onRoll={onRoll} />
-          : sheetError
-            ? (
-              <div className="grid justify-items-start gap-3">
-                <p role="alert" className="m-0 text-small text-danger-text">{sheetError}</p>
-                {onRetrySheet && <Button variant="secondary" loading={retryingSheet} onClick={onRetrySheet}>Tentar novamente</Button>}
-              </div>
-            )
-            : <Skeleton shape="panel" label="Carregando a ficha…" />}
+        <SheetTests sheet={sheet} sheetError={sheetError} retryingSheet={retryingSheet} onRetrySheet={onRetrySheet}
+          rolling={rolling} onRoll={onRoll} task={task} />
         <RollOutcome name={character.name} rolling={rolling} rollError={rollError} lastRoll={lastRoll} />
       </div>
 

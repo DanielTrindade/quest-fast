@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { refreshOnboarding } from '../../hooks/useOnboarding';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { SceneSummary, SceneView } from '@quest-fast/shared';
 import { Dialog } from '../../components/Dialog';
@@ -48,6 +49,7 @@ export function SceneFormDialog({ campaignId, scene, onClose, onSaved }: {
     },
     onSuccess: (saved) => {
       if (saved) mergeScene(queryClient, campaignId, saved);
+      refreshOnboarding(queryClient);
       if (saved) onSaved(saved, scene === null);
       else onClose();
     },

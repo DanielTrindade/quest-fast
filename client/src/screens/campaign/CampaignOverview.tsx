@@ -14,6 +14,7 @@ import { activeSceneQuery } from '../../lib/scene-cache';
 import { CampaignPage } from './CampaignPage';
 import { CharacterSheetDialog } from './CharacterSheetDialog';
 import { useCampaignScreen } from './campaign-screen';
+import { OnboardingTrail } from '../Onboarding';
 import { useInviteDialog } from './useInviteDialog';
 
 function Retry({ message, retrying, onRetry }: { message: string; retrying: boolean; onRetry: () => void }) {
@@ -154,6 +155,7 @@ export function CampaignOverview({ campaignId }: { campaignId: string }) {
   return (
     <CampaignPage campaign={campaign} actions={invite.button}>
       <div className="grid gap-8">
+        <OnboardingTrail campaignId={campaignId} />
         <TableStatus campaignId={campaignId} />
         <OverviewMap campaignId={campaignId} isMaster={isMaster} />
         <PartySection campaignId={campaignId} />

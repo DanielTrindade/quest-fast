@@ -21,6 +21,7 @@ import { Campaigns } from './screens/Campaigns';
 import { Invite } from './screens/Invite';
 import { Login } from './screens/Login';
 import { MyCharacters } from './screens/MyCharacters';
+import { OnboardingGate } from './screens/Onboarding';
 
 type RouterContext = { queryClient: QueryClient };
 
@@ -90,6 +91,7 @@ const authenticatedRoute = createRoute({
     return (
       <div className="min-h-dvh bg-surface text-text-primary">
         <Outlet />
+        <OnboardingGate />
       </div>
     );
   },
@@ -115,9 +117,12 @@ const campaignsRoute = createRoute({
 const myCharactersRoute = createRoute({
   getParentRoute: () => authenticatedRoute,
   path: '/characters',
+  validateSearch: (search: Record<string, unknown>): { campaign?: string } =>
+    (typeof search.campaign === 'string' && search.campaign ? { campaign: search.campaign } : {}),
   component: function MyCharactersScreen() {
     const { user } = authenticatedRoute.useRouteContext();
-    return <><AccountBar name={user.name} avatarUrl={user.avatarUrl} /><MyCharacters currentUserId={user.id} /></>;
+    const { campaign } = myCharactersRoute.useSearch();
+    return <><AccountBar name={user.name} avatarUrl={user.avatarUrl} /><MyCharacters currentUserId={user.id} startFor={campaign} /></>;
   },
 });
 

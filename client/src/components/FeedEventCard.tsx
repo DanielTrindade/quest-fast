@@ -236,7 +236,11 @@ type DamageActions = {
 };
 
 /** Renders a feed event by its type, keeping the secret framing in one place. */
-export function FeedEventCard({ event, ...actions }: { event: SessionEvent } & DamageActions) {
+/**
+ * `firstRoll` marks the account's first roll at a table, once: the moment the
+ * product clicks, so it gets a quiet line of its own and nothing louder.
+ */
+export function FeedEventCard({ event, firstRoll = false, ...actions }: { event: SessionEvent; firstRoll?: boolean } & DamageActions) {
   const content = isRollSessionEvent(event)
     ? <RollEventCard event={event} {...actions} />
     : isCombatSessionEvent(event)
@@ -246,5 +250,15 @@ export function FeedEventCard({ event, ...actions }: { event: SessionEvent } & D
         : isCampaignArchiveSessionEvent(event)
           ? <CampaignArchiveEventCard event={event} />
           : <UnknownEventCard event={event as UnknownSessionEvent} />;
+  if (firstRoll) {
+    return (
+      <div data-slot="first-roll" className="grid gap-1 rounded-control border border-success px-3 py-2 transition-[opacity,translate] duration-(--duration-settle) ease-settle starting:translate-y-1 starting:opacity-0">
+        <p className="m-0 flex items-center gap-1.5 text-small font-semibold text-success-text">
+          <Sparkle size={14} weight="fill" aria-hidden="true" />Sua primeira rolagem na mesa
+        </p>
+        {content}
+      </div>
+    );
+  }
   return event.secret ? <div className="rounded-control border border-dashed border-input bg-surface-secret px-3 py-2">{content}</div> : <>{content}</>;
 }

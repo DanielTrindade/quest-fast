@@ -322,6 +322,41 @@ digitado de uma vez.
   ou excluir a entrada só desliga o asset, como no bestiário (a spec previa
   apagá-lo; o arquivo fica, com UUID novo a cada upload).
 
+### Onboarding
+
+O onboarding ensina fazendo, na tela de verdade: uma pergunta nas boas-vindas,
+uma trilha curta de primeiros passos e tarefas que aparecem no lugar onde a
+ação acontece. Não há tour de telas nem vídeos.
+
+- O estado é da conta, numa coluna JSON de `users` (`onboarding`: papel
+  escolhido, quando as boas-vindas foram vistas, o que a conta já viu ou deixou
+  de lado e quando compartilhou o convite). Fica no servidor para não voltar em
+  outro aparelho. Linhas gravadas antes de um campo existir são lidas com o
+  padrão (`normalizeOnboarding`).
+- `GET /api/me/onboarding` devolve esse estado e os primeiros passos. O
+  progresso é calculado a cada leitura a partir do banco e conta só o que a
+  própria conta fez. A regra de quais passos cada papel segue é pura, em
+  `shared/src/onboarding.ts`. Todo passo depende só da própria pessoa:
+  "Enviar o convite" conta quando o link é copiado ou mandado pelo WhatsApp
+  (`inviteShared`), não quando alguém entra. Abrir a cena espera o dia da
+  sessão, então é só uma tarefa do Preparo, não um passo. Campanha arquivada
+  não conta como mesa da pessoa: os passos só levam a mesas que ainda jogam, e
+  a linha, as tarefas e as dicas não aparecem numa campanha arquivada.
+- As boas-vindas abrem sozinhas só para a conta que não as viu e ainda não tem
+  mesa (`tourDue`). Quem chega por convite já está na mesa: a trilha da
+  campanha leva ao personagem (o editor abre ligado àquela campanha) e a Mesa
+  pede a primeira rolagem. As tarefas e os primeiros passos esperam só
+  enquanto as boas-vindas estão abertas. A migração que criou a coluna marcou
+  as contas que já existiam como quem conhece a plataforma; a dica do Mundo,
+  que veio depois, vale para elas também.
+- Depois de cada ação que pode completar um passo (rolar, criar ou entrar numa
+  campanha, salvar personagem, enviar uma cena), o cliente pede o estado de
+  novo, e a trilha anda na hora. Criar uma campanha leva à tela do convite;
+  entrar numa leva a ela; criar o personagem pela trilha leva à Mesa.
+- `PATCH /api/me/onboarding` aceita só `role`, `tourCompleted`, `hintSeen`,
+  `inviteShared` e `restartTour`; qualquer outra chave é 422. Não há rota para
+  ler ou mudar o onboarding de outra conta.
+
 ### Rolagem e feed ao vivo
 
 ```mermaid
@@ -748,6 +783,8 @@ O raciocínio completo, com alternativas descartadas, está em
 | Fog como multipolígono calculado no servidor, em coluna da `Scene` | Fiel ao contorno (bit por casa erra 4–5 %), e o servidor calcula o estado (máscara bitmap exigiria pintar no servidor); o estado não cresce com o número de operações | [spike do VTT](history/2026-11-12-vtt-spike.md) |
 | Monstro na área oculta fora do payload do jogador | Com o fog em polígonos no servidor, saber se um ponto está revelado é barato; sem isso o token continuaria no devtools | [spec da fase 4](history/2026-11-12-vtt-battlefield-phase4.md) |
 | Token: trava no `grab`, 30 Hz efêmero, interpolação, grava ao soltar | Liso para quem assiste com atraso de ~65 ms na LAN; último-a-escrever-vence faz o token pular entre dois jogadores | [spike do VTT](history/2026-11-12-vtt-spike.md) |
+| Onboarding no servidor, com progresso derivado dos dados | O tour não volta em outro aparelho, e os primeiros passos não podem ficar marcados sem a coisa feita (nem desmarcados depois de feita) | [Onboarding](#onboarding) |
+| Onboarding pela ação, sem tour de telas nem vídeos | Ensina no lugar onde se usa e com a ação de verdade; não envelhece a cada mudança de tela, como uma gravação envelheceria | [Onboarding](#onboarding) |
 | Mapas normalizados no servidor com `sharp` (mozjpeg, 4096 px) | Mapas da mesa caem para ~40 % sem perda visível; o servidor abre o arquivo em vez de confiar no tipo informado | [spike do VTT](history/2026-11-12-vtt-spike.md) |
 
 Decisão nova que mude um desses pontos, ou um dos princípios acima, deve ser
