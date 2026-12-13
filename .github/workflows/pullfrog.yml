@@ -105,13 +105,13 @@ jobs:
             echo ".pullfrog/" >> .git/info/exclude
           fi
 
-      - name: Revisão e tarefa (Codex GPT-6.1 Sol)
+      - name: Revisão e tarefa (Codex GPT-6.2 Sol)
         id: codex
         continue-on-error: true
         uses: pullfrog/pullfrog@4c869d474c6dbee54234b6d311124eedcec9729b # v0.1.167
         with:
           prompt: ${{ inputs.prompt }}
-          model: openai/gpt-6.1-sol
+          model: openai/gpt-6.2-sol
           effort: high
           push: restricted
           shell: restricted
