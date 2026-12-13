@@ -1949,8 +1949,8 @@ export function encounterRoutes() {
         // A player's count leaves the hidden combatants out.
         combatantCount:
           c.var.role === 'master'
-            ? sql<number>`(select count(*) from ${combatants} where ${combatants.encounterId} = ${encounters.id})`
-            : sql<number>`(select count(*) from ${combatants} where ${combatants.encounterId} = ${encounters.id} and ${combatants.hidden} = 0)`,
+            ? sql<number>`(select count(*) from ${combatants} where ${combatants.encounterId} = ${encounters.id})`.mapWith(Number)
+            : sql<number>`(select count(*) from ${combatants} where ${combatants.encounterId} = ${encounters.id} and ${combatants.hidden} = 0)`.mapWith(Number),
       })
       .from(encounters)
       .where(and(...conditions))
