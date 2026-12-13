@@ -3,7 +3,7 @@
 O que já existe, o que vem a seguir e o que está em aberto. Atualize este
 arquivo no PR que entrega ou muda o escopo de uma etapa.
 
-Atualizado em 2026-12-04.
+Atualizado em 2026-12-13.
 
 ## Entregue
 
@@ -470,18 +470,25 @@ Entrega em três PRs empilhados:
 Lacunas apontadas no brainstorm de 2026-10-22. Não são compromisso de
 entrega: entram no roadmap quando ganharem prioridade e escopo.
 
-Cada ideia tem uma issue própria, onde escopo e prioridade são discutidos.
-Ordem combinada em 2026-12-09, cada entrega com spec própria:
+Cada ideia tem uma issue própria, onde escopo e prioridade são discutidos. A
+prioridade fica no rótulo da issue (`prioridade: alta`, `média` ou `baixa`).
+Ordem revista em 2026-12-13 a partir da combinada em 2026-12-09, cada entrega
+com spec própria:
 
 1. Arquivar campanha (#197) — entregue.
-2. O mestre durante a sessão: painel do grupo (#185) e a área pré-selecionar
+2. Régua (#193): a regra da distância já existe em `shared/src/turn.ts`, falta
+   só a ferramenta, e ela é a base do tamanho de criatura.
+3. O mestre durante a sessão: painel do grupo (#185) e a área pré-selecionar
    os alvos (#196).
-3. Campo de batalha: régua (#193), ping e desenho (#195) e, por último,
-   tamanho de criatura (#194), que reaproveita a distância da régua.
-4. Jogadores: notas privadas (#191), descanso (#190) e inventário do grupo
+4. Campo de batalha: ping e desenho (#195) e tamanho de criatura (#194). Antes
+   da #194, reescopar: o token já ocupa as casas do tamanho e o movimento e as
+   áreas ancoradas já o consideram; falta a distância entre as casas mais
+   próximas e a área pegando a borda do token.
+5. Jogadores: notas privadas (#191), descanso (#190) e inventário do grupo
    (#192).
-5. O mestre entre sessões: tabelas aleatórias (#188), XP e tesouro (#189,
+6. O mestre entre sessões: tabelas aleatórias (#188), XP e tesouro (#189,
    depois do inventário do grupo) e preparação e resumo de sessão (#187).
+7. Mesa de treino (#206), quando começarem a chegar pessoas sem convite.
 
 A retenção do feed (#198) espera volume real, mas precisa estar decidida
 antes de o resumo da #187 depender do feed antigo.
@@ -500,7 +507,7 @@ antes de o resumo da #187 depender do feed antigo.
   mapa prontos, para a pessoa rolar, atacar e mover um token sem afetar
   nenhuma mesa real. Seria o passo seguinte do onboarding ("Treinar um
   combate" nos primeiros passos). Pede seed por usuário, feed isolado e
-  limpeza; sem compromisso de entrega.
+  limpeza; sem compromisso de entrega (#206).
 - **Campo de batalha (além da fase 4):** régua de distância no padrão 5e
   (#193); tamanho de criatura ocupando as casas certas (#194); ping e desenho
   temporário no mapa (#195); a área pré-selecionar os alvos do ataque com
