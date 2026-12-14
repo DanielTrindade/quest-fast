@@ -1,12 +1,14 @@
-import { useId, useState } from 'react';
+import { useContext, useId, useMemo, useState } from 'react';
 import { EyeSlash } from '@phosphor-icons/react';
 import { attackSpend, spendTurn, type Attack, type AttackCost, type RollMode, type TurnView } from '@quest-fast/shared';
 import { useRangeToggle } from '../hooks/useRangeToggle';
+import { AreaTargetContext } from '../lib/area-target-context';
+import { applyAreaTemplate, areaTemplateChoices, attackerKey } from '../lib/area-targets';
 import type { RangeOwner } from '../lib/attack-range-context';
 import { contentKeys } from '../lib/content-keys';
 import { AttackCard } from './AttackCard';
 import { RollModeControl } from './RollModeControl';
-import { TargetPicker, type TargetOption } from './TargetPicker';
+import { TargetPicker, type TargetAreaApplied, type TargetOption } from './TargetPicker';
 import { checkLabel } from './ui/segmented';
 
 export type AttackOptions = { targetIds: string[]; mode: RollMode; secret: boolean };
@@ -53,10 +55,35 @@ export function CombatantAttacks({ name, owner = null, attacks, targets, turn = 
   onAttack: (attackIndex: number, options: AttackOptions) => void;
 }) {
   const id = useId();
-  const [targetIds, setTargetIds] = useState<string[]>([]);
+  const channel = useContext(AreaTargetContext);
+  const ownerKey = owner ? attackerKey(owner) : null;
+  const sharedTargets = channel && ownerKey ? channel.selections[ownerKey] : undefined;
+  const [localTargetIds, setLocalTargetIds] = useState<string[]>([]);
+  const targetIds = channel && ownerKey ? sharedTargets ?? [] : localTargetIds;
+  const setTargetIds = (next: string[]) => {
+    if (channel && ownerKey) channel.setSelection(ownerKey, next);
+    else setLocalTargetIds(next);
+  };
   const [mode, setMode] = useState<RollMode>('normal');
   const [secret, setSecret] = useState(defaultSecret);
+  const [appliedArea, setAppliedArea] = useState<TargetAreaApplied | null>(null);
   const ranges = useRangeToggle(owner);
+  const scene = channel?.scene ?? null;
+  const reference = channel?.reference ?? null;
+  const choices = useMemo(() => scene ? areaTemplateChoices(scene, reference) : [], [scene, reference]);
+  const canApplyArea = channel !== null && owner !== null && scene !== null && attacks.some((attack) => attack.kind === 'save');
+  const area = canApplyArea ? {
+    choices: choices.map((choice) => ({ id: choice.id, label: choice.label })),
+    gridEnabled: scene.grid.enabled,
+    applied: appliedArea,
+    onApply: (choiceId: string) => {
+      const choice = choices.find((candidate) => candidate.id === choiceId);
+      if (!choice) return;
+      const result = applyAreaTemplate(choice, scene, targets, owner);
+      setTargetIds(result.targetIds);
+      setAppliedArea({ templateName: choice.name, total: result.total, selected: result.targetIds.length });
+    },
+  } : undefined;
 
   if (attacks.length === 0) {
     return <p className="m-0 text-small text-text-secondary">Sem ataques cadastrados: use os dados livres.</p>;
@@ -67,7 +94,7 @@ export function CombatantAttacks({ name, owner = null, attacks, targets, turn = 
   return (
     <fieldset disabled={pending} className="m-0 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 border-0 p-0">
       <legend className="sr-only">Ataques de {name}</legend>
-      <TargetPicker name={name} targets={targets} value={chosen} onChange={setTargetIds} />
+      <TargetPicker name={name} targets={targets} value={chosen} onChange={setTargetIds} area={area} />
       <RollModeControl value={mode} onChange={setMode} disabled={pending} name={`${id}-mode`} label={`Tipo de rolagem dos ataques de ${name}`} />
       {master && (
         <label className={checkLabel}>
