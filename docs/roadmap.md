@@ -194,6 +194,18 @@ o movimento continua cobrando o deslocamento da criatura, sem multiplicar
 pelas casas que ela ocupa, e o alcance segue só informativo.
 A interseção token/área fica pronta em `shared/` para a #196. (#194)
 
+**Área pré-seleciona alvos — entregue (2026-12-14).** Num ataque de
+salvaguarda em área, quem ataca escolhe explicitamente um gabarito (a
+referência recém-desenhada, guardada localmente mesmo depois de sumir do
+mapa, ou uma área persistente da cena) e os combatentes atingidos vêm
+marcados no `TargetPicker`; tirar e pôr alvos à mão fica valendo até nova
+aplicação explícita, e a área persistente nunca muda a seleção sozinha. Usa
+só a cena e o encontro projetados para quem ataca: aliados entram, ocultos e
+sob o fog não, o atacante e criaturas derrotadas ficam fora, personagem a 0
+PV fica dentro, duplicados contam uma vez e o limite de 20 pega os primeiros
+na ordem da iniciativa com aviso do total visível; sem grid, a seleção é
+manual. O servidor mantém as validações de alvo. (#196)
+
 ## Próximas etapas
 
 Em ordem. Com o mapa entregue (fase 4), o Owlbear saiu da mesa; NPCs, locais
@@ -345,8 +357,8 @@ em quatro PRs empilhados:
 4. **Na tela — entregue.** "Marcar área" ao lado do mapa, para todos: a
    barra com a forma, a medida e o tipo, a lista acessível das áreas da cena
    e o desenho no `MapCanvas`, sob os tokens. A área ancorada acompanha o
-   arrasto ao vivo. Fora desta entrega: pré-selecionar os alvos do ataque
-   com vários alvos pela área.
+   arrasto ao vivo. A pré-seleção dos alvos do ataque com vários alvos pela
+   área entrou depois pela #196.
 
 ### Invocações
 
@@ -488,8 +500,7 @@ com spec própria:
 1. Arquivar campanha (#197) — entregue.
 2. Régua (#193): a regra da distância já existe em `shared/src/turn.ts`, falta
    só a ferramenta, e ela é a base do tamanho de criatura.
-3. O mestre durante a sessão: painel do grupo (#185) e a área pré-selecionar
-   os alvos (#196).
+3. O mestre durante a sessão: painel do grupo (#185).
 4. Campo de batalha: ping e desenho (#195).
 5. Jogadores: notas privadas (#191), descanso (#190) e inventário do grupo
    (#192).
@@ -516,9 +527,8 @@ antes de o resumo da #187 depender do feed antigo.
   combate" nos primeiros passos). Pede seed por usuário, feed isolado e
   limpeza; sem compromisso de entrega (#206).
 - **Campo de batalha (além da fase 4):** régua de distância no padrão 5e
-  (#193); ping e desenho temporário no mapa (#195); a área pré-selecionar os
-  alvos do ataque com vários alvos (#196). (Gabaritos de área entraram pela
-  #113 e tamanho de criatura pela #194.)
+  (#193); ping e desenho temporário no mapa (#195). (Gabaritos de área
+  entraram pela #113 e tamanho de criatura pela #194.)
 
 ## Questões em aberto
 
