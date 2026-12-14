@@ -7,6 +7,7 @@ import { CampaignPage } from './CampaignPage';
 import { useCampaignScreen } from './campaign-screen';
 import { CombatSection } from './CombatSection';
 import { ScenesSection } from './ScenesSection';
+import { SessionSection } from './SessionSection';
 import { TaskHint } from '../../components/TaskHint';
 import { tourOpen, useOnboarding, useUpdateOnboarding } from '../../hooks/useOnboarding';
 import { prepTask } from '../../lib/prep-task';
@@ -74,6 +75,7 @@ export function CampaignPrep({ campaignId }: { campaignId: string }) {
     <CampaignPage campaign={campaign} title="Preparo">
       {isMaster && (
         <div className="grid min-w-0 gap-10">
+          <SessionSection campaignId={campaignId} />
           <PrepScenes campaignId={campaignId} />
           <CombatSection campaignId={campaignId} isMaster currentUserId={currentUserId} view="prep" />
         </div>

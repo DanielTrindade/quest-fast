@@ -126,7 +126,7 @@ export function useCampaignSocket(campaignId: string, enabled: boolean): { statu
           void queryClient.invalidateQueries({ queryKey: ['character', campaignId] });
           void queryClient.invalidateQueries({ queryKey: ['my-characters'] });
         } else if (message.type === 'campaign.changed') {
-          // Archived or reopened: every screen reads whether it may write from these.
+          // Archived, reopened or next session changed: every screen reads the campaign again.
           void queryClient.invalidateQueries({ queryKey: ['campaign', campaignId] });
           void queryClient.invalidateQueries({ queryKey: ['campaigns'] });
           void queryClient.invalidateQueries({ queryKey: ['my-characters'] });

@@ -57,6 +57,18 @@ const LIST = 'list';
 
 type Editing = { entry: WorldEntryView | null; type: WorldEntryType } | null;
 
+function initialWorldState({ initialType, initialEntryId, createJournal }: {
+  initialType?: WorldEntryType;
+  initialEntryId?: string;
+  createJournal: boolean;
+}) {
+  return {
+    type: initialType ?? ('npc' as WorldEntryType),
+    selectedId: initialEntryId ?? null,
+    editing: createJournal ? { entry: null, type: 'journal' } as Editing : null,
+  };
+}
+
 function EntryPanel({ campaignId, entryId, writable, viewerNames, onEdit, onDeleted }: {
   campaignId: string;
   entryId: string;
@@ -113,12 +125,18 @@ function EntryPanel({ campaignId, entryId, writable, viewerNames, onEdit, onDele
  * member reads what the server lets them; only the master writes. On a phone
  * the open entry takes the place of the list, with a way back.
  */
-export function CampaignWorld({ campaignId }: { campaignId: string }) {
+export function CampaignWorld({ campaignId, initialType, initialEntryId, createJournal = false }: {
+  campaignId: string;
+  initialType?: WorldEntryType;
+  initialEntryId?: string;
+  createJournal?: boolean;
+}) {
   const { campaign, isMaster, masterWrites } = useCampaignScreen(campaignId);
   const queryClient = useQueryClient();
-  const [type, setType] = useState<WorldEntryType>('npc');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [editing, setEditing] = useState<Editing>(null);
+  const [initial] = useState(() => initialWorldState({ initialType, initialEntryId, createJournal }));
+  const [type, setType] = useState<WorldEntryType>(initial.type);
+  const [selectedId, setSelectedId] = useState<string | null>(initial.selectedId);
+  const [editing, setEditing] = useState<Editing>(initial.editing);
   const listRef = useRef<HTMLElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   // On a phone the entry takes the list's place: the focus has to follow it
@@ -203,7 +221,7 @@ export function CampaignWorld({ campaignId }: { campaignId: string }) {
         </Surface>
       </div>
 
-      {editing && (
+      {editing && masterWrites && (
         <WorldEntryFormDialog campaignId={campaignId} entry={editing.entry} type={editing.type} players={players}
           playersStatus={playersStatus} onRetryPlayers={() => void members.refetch()}
           onClose={() => setEditing(null)} onSaved={saved} />

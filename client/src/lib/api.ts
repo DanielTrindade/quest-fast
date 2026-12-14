@@ -40,7 +40,10 @@ import type {
   OnboardingResponse,
   MembersResponse,
   BansResponse,
+  NextSessionResponse,
   RollResponse,
+  SummaryDraftInput,
+  SummaryDraftResponse,
   StatblockInput,
   WorldEntryInput,
   WorldEntryPatch,
@@ -191,6 +194,11 @@ export const api = {
 
   archiveCampaign: (id: string) => request<CampaignArchiveResponse>(`/api/campaigns/${id}/archive`, { method: 'POST' }),
   unarchiveCampaign: (id: string) => request<CampaignArchiveResponse>(`/api/campaigns/${id}/unarchive`, { method: 'POST' }),
+  setNextSession: (id: string, nextSessionAt: string | null) =>
+    request<NextSessionResponse>(`/api/campaigns/${id}/next-session`, {
+      method: 'PATCH',
+      body: JSON.stringify({ nextSessionAt }),
+    }),
 
   leaveCampaign: (id: string) => request<void>(`/api/campaigns/${id}/members/me`, { method: 'DELETE' }),
 
@@ -355,6 +363,11 @@ export const api = {
     }),
   deleteWorldEntry: (campaignId: string, entryId: string) =>
     request<void>(`/api/campaigns/${campaignId}/world/${entryId}`, { method: 'DELETE' }),
+  createSummaryDraft: (campaignId: string, input: SummaryDraftInput) =>
+    request<SummaryDraftResponse>(`/api/campaigns/${campaignId}/world/summary-draft`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
 
   statblocks: (campaignId: string) => request<StatblockListResponse>(`/api/campaigns/${campaignId}/statblocks`),
   statblock: (campaignId: string, statblockId: string) =>
