@@ -3,7 +3,7 @@
 O que já existe, o que vem a seguir e o que está em aberto. Atualize este
 arquivo no PR que entrega ou muda o escopo de uma etapa.
 
-Atualizado em 2026-12-13.
+Atualizado em 2026-12-14.
 
 ## Entregue
 
@@ -459,6 +459,27 @@ Entrega em três PRs empilhados:
    o servidor recusa e a mensagem "Esta mesa está arquivada." aparece onde o
    erro já aparecia.
 
+### Inventário do grupo
+
+O baú da campanha e os itens identificados nas fichas (#192). Todo membro vê
+e edita o baú, com itens (nome, quantidade e nota opcional) e moedas nas
+mesmas cinco denominações da ficha. Mover item ou moedas entre o baú e uma
+ficha é uma transação só no servidor, que valida saldo, quantidade e o vínculo
+com a campanha; só o dono do personagem move de ou para a ficha dele (nem o
+mestre), e editar o baú não dá edição da ficha alheia. Os itens ficam em
+`group_items` (`character_id` nulo é o baú), o `equipment` em texto livre da
+ficha continua intacto ao lado, mover parte da quantidade divide a linha e
+excluir o personagem devolve os itens ao baú. Moedas do baú e da ficha são
+editadas por diferença (delta), com teto de 999.999 por denominação que
+recusa em vez de truncar; o `PATCH` da ficha não grava moedas quando não
+vieram, e o formulário só manda as moedas alteradas, então um formulário
+aberto antes de uma transferência não restaura o saldo antigo. A tela
+Inventário da campanha mostra o baú, os itens nas fichas e as transferências;
+a aba Inventário da ficha mostra e move os itens e moedas do personagem. Os
+limites de nome, nota, quantidade e de 500 itens por campanha são recusados
+em vez de truncados, e toda mudança chega à sala por `inventory.changed`, sem
+conteúdo. A #189 reutiliza os itens e as moedas.
+
 ### Fechamento do MVP
 
 - Validação de formulários e tratamento de erros de ponta a ponta.
@@ -484,10 +505,9 @@ com spec própria:
    da #194, reescopar: o token já ocupa as casas do tamanho e o movimento e as
    áreas ancoradas já o consideram; falta a distância entre as casas mais
    próximas e a área pegando a borda do token.
-5. Jogadores: notas privadas (#191), descanso (#190) e inventário do grupo
-   (#192).
-6. O mestre entre sessões: tabelas aleatórias (#188), XP e tesouro (#189,
-   depois do inventário do grupo) e preparação e resumo de sessão (#187).
+5. Jogadores: notas privadas (#191) e descanso (#190).
+6. O mestre entre sessões: tabelas aleatórias (#188), XP e tesouro (#189) e
+   preparação e resumo de sessão (#187).
 7. Mesa de treino (#206), quando começarem a chegar pessoas sem convite.
 
 A retenção do feed (#198) espera volume real, mas precisa estar decidida
@@ -501,8 +521,8 @@ antes de o resumo da #187 depender do feed antigo.
   uma entrada do Mundo revelada a alguns jogadores; a #186 foi fechada.)
 - **Jogadores:** descanso curto e longo assistido, com confirmação a cada
   passo, sem virar motor de regras (#190); notas privadas do personagem
-  (#191); inventário do grupo (#192). (Gastar espaço de magia ao conjurar
-  entrou pela #110.)
+  (#191). (Gastar espaço de magia ao conjurar entrou pela #110; o inventário
+  do grupo entrou pela #192.)
 - **Mesa de treino:** uma campanha de demonstração, com ficha, monstro e
   mapa prontos, para a pessoa rolar, atacar e mover um token sem afetar
   nenhuma mesa real. Seria o passo seguinte do onboarding ("Treinar um
