@@ -83,6 +83,8 @@ export const campaigns = sqliteTable(
     description: text('description').notNull().default(''),
     /** Visible only to the master; the read route omits it for a player. */
     inviteCode: text('invite_code').notNull(),
+    /** The group chest's coins; items live in `group_items`. */
+    coins: text('coins', { mode: 'json' }).$type<Coins>().notNull().default({ cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 }),
     // Phase 4: the scene open for the table. No foreign key, for the same
     // reason as `encounters.active_combatant_id`; deleting the scene clears it.
     activeSceneId: text('active_scene_id'),
@@ -275,6 +277,33 @@ export const sessionEvents = sqliteTable(
 export type AssetRow = typeof assets.$inferSelect;
 export type CharacterRow = typeof characters.$inferSelect;
 export type SessionEventRow = typeof sessionEvents.$inferSelect;
+
+/**
+ * A campaign item. `character_id` null is the group chest; set means the item
+ * sits on that character's sheet. Moving part of a quantity splits the row,
+ * and deleting the character returns its items to the chest.
+ */
+export const groupItems = sqliteTable(
+  'group_items',
+  {
+    id: text('id').primaryKey(),
+    campaignId: text('campaign_id')
+      .notNull()
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    characterId: text('character_id').references(() => characters.id, { onDelete: 'set null' }),
+    name: text('name').notNull(),
+    quantity: integer('quantity').notNull(),
+    note: text('note').notNull().default(''),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(now),
+    updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull().default(now),
+  },
+  (table) => [
+    index('group_items_campaign_id_idx').on(table.campaignId),
+    index('group_items_character_id_idx').on(table.characterId),
+  ],
+);
+
+export type GroupItemRow = typeof groupItems.$inferSelect;
 
 // --- Phase 2: combat and bestiary ---------------------------------------------
 
