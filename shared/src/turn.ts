@@ -5,7 +5,7 @@
  */
 import type { ActiveCondition } from './combat.ts';
 import { speedUnderEffects, type CombatEffect } from './effects.ts';
-import { tokenCells, type GridSettings } from './battlefield.ts';
+import { occupiedCells, tokenCells, type GridSettings, type TokenFootprint } from './battlefield.ts';
 import type { Size } from './sheet.ts';
 
 /** One square of the grid, in metres, diagonals included (2024 rule). */
@@ -55,6 +55,32 @@ export function movementCost(from: Point, to: Point, grid: SquareGrid): number {
   return squaresBetween(from, to, grid) * SQUARE_METERS;
 }
 
+/**
+ * Squares between two tokens: the closest pair of their occupied squares,
+ * with the same diagonal rule as `squaresBetween`. Overlapping tokens are 0
+ * apart and adjacent ones 1. Null without a grid.
+ */
+export function squaresBetweenTokens(from: TokenFootprint, to: TokenFootprint, grid: GridSettings): number | null {
+  const first = occupiedCells(from, grid);
+  const second = occupiedCells(to, grid);
+  if (first.length === 0 || second.length === 0) return null;
+  let closest = Number.POSITIVE_INFINITY;
+  for (const a of first) {
+    for (const b of second) {
+      const squares = Math.max(Math.abs(a.column - b.column), Math.abs(a.row - b.row));
+      if (squares < closest) closest = squares;
+      if (closest === 0) return 0;
+    }
+  }
+  return closest;
+}
+
+/** Metres between two tokens by their nearest occupied squares; null without a grid. */
+export function metersBetweenTokens(from: TokenFootprint, to: TokenFootprint, grid: GridSettings): number | null {
+  const squares = squaresBetweenTokens(from, to, grid);
+  return squares === null ? null : squares * SQUARE_METERS;
+}
+
 /** Whole squares `meters` of movement still cover. */
 export function squaresFor(meters: number): number {
   return Math.max(0, Math.floor(meters / SQUARE_METERS + EPSILON));
@@ -62,22 +88,49 @@ export function squaresFor(meters: number): number {
 
 /**
  * Every square the token can reach with `meters` left, in any direction and
- * diagonals included: its own footprint grown by that many squares on each
- * side, cut at the map's edge. In map pixels.
+ * diagonals included: its occupied squares grown by that many squares on
+ * each side, cut at the map's edge. In map pixels.
  */
 export function reachArea(
   token: Point & { size: Size },
   meters: number,
-  grid: Pick<GridSettings, 'cellSize'>,
+  grid: SquareGrid & Partial<Pick<GridSettings, 'enabled' | 'snap'>>,
   map: { width: number; height: number },
 ): { left: number; top: number; right: number; bottom: number; squares: number } {
   const squares = squaresFor(meters);
-  const half = (tokenCells(token.size) / 2 + squares) * grid.cellSize;
+  const fullGrid: GridSettings = {
+    enabled: grid.enabled ?? true,
+    cellSize: grid.cellSize,
+    offsetX: grid.offsetX ?? 0,
+    offsetY: grid.offsetY ?? 0,
+    snap: grid.snap ?? true,
+    opacity: 0,
+  };
+  const cells = occupiedCells(token, fullGrid);
+  let left: number;
+  let top: number;
+  let right: number;
+  let bottom: number;
+  if (cells.length > 0) {
+    const columns = cells.map((cell) => cell.column);
+    const rows = cells.map((cell) => cell.row);
+    const grow = squares * fullGrid.cellSize;
+    left = fullGrid.offsetX + Math.min(...columns) * fullGrid.cellSize - grow;
+    top = fullGrid.offsetY + Math.min(...rows) * fullGrid.cellSize - grow;
+    right = fullGrid.offsetX + (Math.max(...columns) + 1) * fullGrid.cellSize + grow;
+    bottom = fullGrid.offsetY + (Math.max(...rows) + 1) * fullGrid.cellSize + grow;
+  } else {
+    const half = (tokenCells(token.size) / 2 + squares) * fullGrid.cellSize;
+    left = token.x - half;
+    top = token.y - half;
+    right = token.x + half;
+    bottom = token.y + half;
+  }
   return {
-    left: Math.max(0, token.x - half),
-    top: Math.max(0, token.y - half),
-    right: Math.min(map.width, token.x + half),
-    bottom: Math.min(map.height, token.y + half),
+    left: Math.max(0, left),
+    top: Math.max(0, top),
+    right: Math.min(map.width, right),
+    bottom: Math.min(map.height, bottom),
     squares,
   };
 }

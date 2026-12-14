@@ -9,6 +9,8 @@ import {
   isAreaVisible,
   normalizeAngle,
   snapAreaOrigin,
+  tokenAreaCells,
+  tokenInArea,
   validateAreaGeometry,
   validateAreaInput,
   validateAreaPatch,
@@ -126,12 +128,41 @@ test('without a grid the area takes no squares, but still has an outline', () =>
 
 test('an area following a token reaches from its edge', () => {
   assert.equal(anchorReach(null), 0);
+  assert.equal(anchorReach('tiny'), 0.75);
   assert.equal(anchorReach('medium'), 0.75);
   assert.equal(anchorReach('large'), 1.5);
   // Spirit Guardians, 4,5 m from a medium creature on a square's centre.
   const cells = keys(areaCells(area({ size: 4.5, x: 505, y: 505 }), grid, map, anchorReach('medium')));
   for (const reached of ['47,50', '53,50', '50,47', '50,53']) assert.ok(cells.has(reached), reached);
   assert.equal(cells.has('46,50'), false);
+});
+
+test('a large token is hit when the area takes only its edge square, and missed beside it', () => {
+  // A large 2 × 2 token on the junction at (100, 100) takes columns 9–10, rows 9–10.
+  const large = { x: 100, y: 100, size: 'large' as const };
+  const edge = area({ shape: 'cube', size: 1.5, x: 100, y: 100, angle: 0 });
+  assert.deepEqual(tokenAreaCells(large, edge, grid, map), [{ column: 10, row: 10 }]);
+  assert.equal(tokenInArea(large, edge, grid, map), true);
+  // One square beside it: the area takes no square of the token, so it misses.
+  const beside = area({ shape: 'cube', size: 1.5, x: 110, y: 100, angle: 0 });
+  assert.deepEqual(tokenAreaCells(large, beside, grid, map), []);
+  assert.equal(tokenInArea(large, beside, grid, map), false);
+});
+
+test('a medium token is hit by an area that takes its square, even out of the fitting', () => {
+  // The medium token on the junction at (100, 100) snaps to the centre of square 10, 10.
+  const offFitting = { x: 100, y: 100, size: 'medium' as const };
+  const hit = area({ shape: 'cube', size: 1.5, x: 100, y: 100, angle: 0 });
+  assert.equal(tokenInArea(offFitting, hit, grid, map), true);
+  const missed = area({ shape: 'cube', size: 1.5, x: 90, y: 100, angle: 0 });
+  assert.equal(tokenInArea(offFitting, missed, grid, map), false);
+});
+
+test('without a grid a token is in no area', () => {
+  const off = { ...grid, enabled: false };
+  const large = { x: 100, y: 100, size: 'large' as const };
+  assert.deepEqual(tokenAreaCells(large, area({ shape: 'cube', size: 1.5, x: 100, y: 100 }), off, map), []);
+  assert.equal(tokenInArea(large, area({ shape: 'cube', size: 1.5, x: 100, y: 100 }), off, map), false);
 });
 
 test('an outline is in map pixels, scaled by the cell size', () => {

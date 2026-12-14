@@ -17,6 +17,7 @@ import {
   isTokenVisible,
   lockFor,
   maxGridColumns,
+  occupiedCells,
   snapToCell,
   tokenCells,
   tokenDiameter,
@@ -87,13 +88,51 @@ test('maps are JPEG, PNG or WebP, from 64 px, up to 25 MB and 8192 px, stored at
 
 const GRID: GridSettings = { enabled: true, cellSize: 100, offsetX: 0, offsetY: 0, snap: true, opacity: 0.6 };
 
-test('a token covers the cells of its size, half a cell for a tiny creature', () => {
+test('a token covers the cells of its size, at least one square even for a tiny creature', () => {
   assert.deepEqual(
     (['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'] as const).map(tokenCells),
-    [0.5, 1, 1, 2, 3, 4],
+    [1, 1, 1, 2, 3, 4],
   );
   assert.equal(tokenDiameter('large', 70), 140);
-  assert.equal(tokenDiameter('tiny', 70), 35);
+  assert.equal(tokenDiameter('tiny', 70), 70);
+});
+
+test('the occupied squares follow the size and the grid offset', () => {
+  // A 1 × 1 token at the centre of cell (1, 2): small, medium and tiny alike.
+  assert.deepEqual(occupiedCells({ x: 150, y: 250, size: 'small' }, GRID), [{ column: 1, row: 2 }]);
+  assert.deepEqual(occupiedCells({ x: 150, y: 250, size: 'medium' }, GRID), [{ column: 1, row: 2 }]);
+  assert.deepEqual(occupiedCells({ x: 150, y: 250, size: 'tiny' }, GRID), [{ column: 1, row: 2 }]);
+  // Large 2 × 2 around the junction at (2, 3).
+  assert.deepEqual(occupiedCells({ x: 200, y: 300, size: 'large' }, GRID), [
+    { column: 1, row: 2 }, { column: 2, row: 2 },
+    { column: 1, row: 3 }, { column: 2, row: 3 },
+  ]);
+  // Huge 3 × 3 around the centre of cell (2, 2).
+  assert.equal(occupiedCells({ x: 250, y: 250, size: 'huge' }, GRID).length, 9);
+  assert.deepEqual(occupiedCells({ x: 250, y: 250, size: 'huge' }, GRID)[0], { column: 1, row: 1 });
+  assert.deepEqual(occupiedCells({ x: 250, y: 250, size: 'huge' }, GRID).at(-1), { column: 3, row: 3 });
+  // Gargantuan 4 × 4 around the junction at (2, 3).
+  assert.equal(occupiedCells({ x: 200, y: 300, size: 'gargantuan' }, GRID).length, 16);
+  assert.deepEqual(occupiedCells({ x: 200, y: 300, size: 'gargantuan' }, GRID)[0], { column: 0, row: 1 });
+  assert.deepEqual(occupiedCells({ x: 200, y: 300, size: 'gargantuan' }, GRID).at(-1), { column: 3, row: 4 });
+  // The grid offset moves every square with it.
+  const shifted = { ...GRID, offsetX: 20, offsetY: 40 };
+  assert.deepEqual(occupiedCells({ x: 170, y: 90, size: 'medium' }, shifted), [{ column: 1, row: 0 }]);
+});
+
+test('a token out of the grid fitting occupies the squares of its snapped position', () => {
+  // A medium token on a junction would touch four squares if it kept its point.
+  assert.deepEqual(occupiedCells({ x: 200, y: 300, size: 'medium' }, GRID), [{ column: 2, row: 3 }]);
+  assert.deepEqual(occupiedCells({ x: 130, y: 260, size: 'large' }, GRID), [
+    { column: 0, row: 2 }, { column: 1, row: 2 },
+    { column: 0, row: 3 }, { column: 1, row: 3 },
+  ]);
+  // Snapping off still follows the grid's squares, never a floating footprint.
+  assert.deepEqual(occupiedCells({ x: 200, y: 300, size: 'medium' }, { ...GRID, snap: false }), [{ column: 2, row: 3 }]);
+});
+
+test('without a grid a token occupies no squares', () => {
+  assert.deepEqual(occupiedCells({ x: 150, y: 250, size: 'large' }, { ...GRID, enabled: false }), []);
 });
 
 test('an odd size snaps to the centre of the cell under the point', () => {

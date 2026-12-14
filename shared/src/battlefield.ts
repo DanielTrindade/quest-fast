@@ -32,6 +32,15 @@ export type MultiPolygon = [number, number][][][];
 
 export type GridFieldErrors = Partial<Record<'cellSize' | 'offsetX' | 'offsetY' | 'opacity', string>>;
 
+/** A square of the grid, counted from the grid's offset. */
+export type GridCell = { column: number; row: number };
+
+/** Where a token rests and how much space it takes on the grid. */
+export type TokenFootprint = { x: number; y: number; size: Size };
+
+/** Floating point leaves 0.999…: anything this close to a cell counts as it. */
+const GRID_EPSILON = 1e-6;
+
 /** Cells across the map when the master has not said yet. */
 export const DEFAULT_GRID_COLUMNS = 30;
 
@@ -136,7 +145,7 @@ export const TOKEN_LIMITS = {
 
 /** Cells across a creature of each size takes on the grid (D&D 5e). */
 const SIZE_CELLS: Record<Size, number> = {
-  tiny: 0.5,
+  tiny: 1,
   small: 1,
   medium: 1,
   large: 2,
@@ -144,7 +153,7 @@ const SIZE_CELLS: Record<Size, number> = {
   gargantuan: 4,
 };
 
-/** Cells across a token of this size covers: a tiny creature takes half a cell. */
+/** Cells across a token of this size covers: every size, tiny included, takes at least one square. */
 export function tokenCells(size: Size): number {
   return SIZE_CELLS[size];
 }
@@ -156,9 +165,9 @@ export function tokenDiameter(size: Size, cellSize: number): number {
 
 /**
  * Where a token dropped at (x, y) rests. With the grid on and snapping, an
- * odd size (or a tiny creature) goes to the centre of the cell under the
- * point; an even size (2 or 4 cells) goes to the nearest junction, so it
- * covers whole cells. Otherwise the point is kept as is.
+ * odd size goes to the centre of the cell under the point; an even size (2
+ * or 4 cells) goes to the nearest junction, so it covers whole cells.
+ * Otherwise the point is kept as is.
  */
 export function snapToCell(x: number, y: number, grid: GridSettings, size: Size): { x: number; y: number } {
   if (!grid.enabled || !grid.snap) return { x, y };
@@ -170,6 +179,34 @@ export function snapToCell(x: number, y: number, grid: GridSettings, size: Size)
     return offset + cell * grid.cellSize;
   };
   return { x: snap(x, grid.offsetX), y: snap(y, grid.offsetY) };
+}
+
+/**
+ * The squares a token occupies, row by row: the squares of its size around
+ * the point it would snap to, even when it rests off the grid's fitting (a
+ * medium token on a junction still takes one square, not four). No grid, no
+ * squares: `[]`.
+ */
+export function occupiedCells(token: TokenFootprint, grid: GridSettings): GridCell[] {
+  if (!grid.enabled) return [];
+  const rested = snapToCell(token.x, token.y, { ...grid, snap: true }, token.size);
+  const cells = tokenCells(token.size);
+  const even = cells >= 2 && cells % 2 === 0;
+  const anchor = (value: number, offset: number) => {
+    const position = (value - offset) / grid.cellSize;
+    return even ? Math.round(position) : Math.floor(position + GRID_EPSILON);
+  };
+  const column = anchor(rested.x, grid.offsetX);
+  const row = anchor(rested.y, grid.offsetY);
+  const firstColumn = even ? column - cells / 2 : column - Math.floor(cells / 2);
+  const firstRow = even ? row - cells / 2 : row - Math.floor(cells / 2);
+  const squares: GridCell[] = [];
+  for (let offsetRow = 0; offsetRow < cells; offsetRow += 1) {
+    for (let offsetColumn = 0; offsetColumn < cells; offsetColumn += 1) {
+      squares.push({ column: firstColumn + offsetColumn, row: firstRow + offsetRow });
+    }
+  }
+  return squares;
 }
 
 /** Keeps a token's centre on the map. */
