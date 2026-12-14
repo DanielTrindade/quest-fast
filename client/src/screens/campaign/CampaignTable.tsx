@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { HintStop } from '../../components/ScreenHint';
 import { activeSceneQuery } from '../../lib/scene-cache';
+import { AreaTargetProvider } from './AreaTargetProvider';
 import { AttackRangeProvider } from './AttackRangeProvider';
 import { RollBonusProvider } from './RollBonusProvider';
 import { FirstVisitHint } from '../Onboarding';
@@ -62,6 +63,8 @@ export function CampaignTable({ campaignId }: { campaignId: string }) {
     <CampaignPage campaign={campaign} title="Mesa">
       {/* An attack's range, asked for in the Ações tab, is drawn on the map. */}
       <AttackRangeProvider campaignId={campaignId}>
+      {/* The last area template drawn on the map and the chosen targets of each attacker. */}
+      <AreaTargetProvider campaignId={campaignId}>
       {/* The situational modifiers typed in the Ações tab go with every roll made at the Mesa. */}
       <RollBonusProvider campaignId={campaignId}>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 @min-[860px]:grid-cols-[minmax(0,1fr)_minmax(300px,340px)] @min-[860px]:items-start">
@@ -87,6 +90,7 @@ export function CampaignTable({ campaignId }: { campaignId: string }) {
       </div>
       <TableHint campaignId={campaignId} />
       </RollBonusProvider>
+      </AreaTargetProvider>
       </AttackRangeProvider>
     </CampaignPage>
   );

@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { AreaGeometry, AreaInput, AreaPatch, SceneView } from '@quest-fast/shared';
 import { useCampaignChannel } from '../../hooks/useCampaignSocket';
 import { useNotify } from '../../hooks/use-notify';
 import { api } from '../../lib/api';
+import { AreaTargetContext } from '../../lib/area-target-context';
 import { DEFAULT_AREA_DRAFT, type AreaDraft, type AreaTool } from '../../lib/area-tool';
 import { mergeScene } from '../../lib/scene-cache';
 import { errorMessage } from './campaign-screen';
@@ -17,6 +18,7 @@ import { errorMessage } from './campaign-screen';
 export function useAreaControls(campaignId: string, scene: SceneView, isMaster: boolean) {
   const queryClient = useQueryClient();
   const notify = useNotify();
+  const areaTargets = useContext(AreaTargetContext);
   const { send, previews } = useCampaignChannel();
   const [draft, setDraft] = useState<AreaDraft>(DEFAULT_AREA_DRAFT);
   const [drawing, setDrawing] = useState(false);
@@ -72,6 +74,7 @@ export function useAreaControls(campaignId: string, scene: SceneView, isMaster: 
     error: create.isError ? errorMessage(create.error) : undefined,
     /** What the viewer draws, for the table; lost quietly when the socket is down. */
     preview: (area: AreaGeometry | null, done: boolean) => {
+      if (area && done) areaTargets?.rememberReference(scene.id, area);
       send({ type: 'area.preview', sceneId: scene.id, area, done });
     },
     place: (geometry: AreaGeometry) => create.mutate(persistentInput(geometry)),
