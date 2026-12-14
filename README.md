@@ -348,7 +348,13 @@ npm run doctor        # React Doctor; o merge exige saúde 100
 npm run verify:app <cookie>  # fluxo real contra o app rodando
 npm run verify:group         # fluxos de grupo e WebSocket contra o app rodando
 npm run simulate:encounter   # uma sessão inteira, visível, com mestre e quatro jogadores
+npm run measure:feed -- <arquivo.db>  # mede eventos, bytes e consultas do feed em cópia somente leitura
 ```
+
+O `measure:feed` roda em modo somente leitura sobre uma **cópia do banco**
+(não aponte para o arquivo vivo) e precisa de um checkout do repositório, pois
+a imagem Docker não copia `scripts/`. Detalhes em
+[`docs/architecture.md`](docs/architecture.md#retenção-do-feed).
 
 Os `verify:` exigem `npm run build && npm run dev` em outro terminal e
 `npm run db:seed` antes; `verify:app` recebe o cookie impresso pelo seed e deve

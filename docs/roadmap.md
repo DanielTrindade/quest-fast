@@ -3,7 +3,7 @@
 O que já existe, o que vem a seguir e o que está em aberto. Atualize este
 arquivo no PR que entrega ou muda o escopo de uma etapa.
 
-Atualizado em 2026-12-13.
+Atualizado em 2026-12-14.
 
 ## Entregue
 
@@ -19,6 +19,11 @@ Atualizado em 2026-12-13.
 - **Qualidade de vida da sessão:** atalhos de dados, repetir rolagem,
   perícias roláveis, feed paginado com acompanhamento ao vivo, navegação por
   seção. ([histórico](history/2026-09-10-session-qol-foundations.md))
+- **Retenção do feed (#198):** decidida sem descarte — o feed guarda o
+  histórico completo, com a paginação por cursor que já existe, até que
+  medições de uso real mostrem os sinais de revisão. O medidor somente leitura
+  é `npm run measure:feed -- <copia-do-banco.db`; decisão, porquê e sinais em
+  [`architecture.md`](architecture.md#retenção-do-feed).
 - **Ficha oficial (D&D 2024):** identidade, combate, especialização,
   conjuração, inventário, personalidade e estado de sessão editável sem abrir
   o editor. ([histórico](history/2026-09-13-official-character-sheet.md))
@@ -490,9 +495,6 @@ com spec própria:
    depois do inventário do grupo) e preparação e resumo de sessão (#187).
 7. Mesa de treino (#206), quando começarem a chegar pessoas sem convite.
 
-A retenção do feed (#198) espera volume real, mas precisa estar decidida
-antes de o resumo da #187 depender do feed antigo.
-
 - **Mestre:** painel do grupo (CA, PV, percepção passiva, condições e
   inspiração de todos) (#185); preparação e resumo de sessão (próxima data,
   notas, resumo a partir do feed) (#187); tabelas aleatórias da campanha
@@ -515,8 +517,8 @@ antes de o resumo da #187 depender do feed antigo.
 
 ## Questões em aberto
 
-- **Retenção do feed:** histórico completo ou últimos N eventos. Decidir
-  quando houver volume real (#198).
+Nenhuma no momento. A retenção do feed foi decidida (#198): histórico completo
+com paginação por cursor, a rever quando as medições mostrarem custo real.
 
 ## Fora de escopo
 
