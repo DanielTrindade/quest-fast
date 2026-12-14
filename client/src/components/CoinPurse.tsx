@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CHARACTER_LIMITS, COINS, type Coins } from '@quest-fast/shared';
+import { CHARACTER_LIMITS, COINS, coinDeltaBetween, type CoinDelta, type Coins } from '@quest-fast/shared';
 import { COIN_LABELS } from '../lib/sheet-labels';
 import { Button } from './Button';
 import { Input } from './ui/input';
@@ -14,13 +14,13 @@ function toDraft(coins: Coins) {
 
 /**
  * The five coins of the official sheet. The owner edits a draft and saves it
- * at once; remount with a `key` derived from `coins` to reset after saving.
+ * as a delta; remount with a `key` derived from `coins` to reset after saving.
  */
 export function CoinPurse({ coins, editable = false, pending = false, onSave }: {
   coins: Coins;
   editable?: boolean;
   pending?: boolean;
-  onSave?: (coins: Coins) => void;
+  onSave?: (delta: CoinDelta) => void;
 }) {
   const [draft, setDraft] = useState(() => toDraft(coins));
   const parsed = Object.fromEntries(COINS.map((coin) => [coin, draft[coin].trim() === '' ? Number.NaN : Number(draft[coin])])) as Coins;
@@ -60,7 +60,7 @@ export function CoinPurse({ coins, editable = false, pending = false, onSave }: 
       {dirty && (
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="ghost" disabled={pending} onClick={() => setDraft(toDraft(coins))}>Desfazer</Button>
-          <Button variant="secondary" loading={pending} disabled={!valid} onClick={() => onSave?.(parsed)}>
+          <Button variant="secondary" loading={pending} disabled={!valid} onClick={() => onSave?.(coinDeltaBetween(coins, parsed))}>
             Salvar moedas
           </Button>
         </div>

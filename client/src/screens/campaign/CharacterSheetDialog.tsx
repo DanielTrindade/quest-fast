@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CharacterSheet, CharacterStateInput, LinkedRollRequest, RollPayload } from '@quest-fast/shared';
+import type { CharacterSheet, CharacterStateInput, Coins, InventoryTransferInput, LinkedRollRequest, RollPayload } from '@quest-fast/shared';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { Skeleton } from '../../components/Skeleton';
 import { ApiError, api } from '../../lib/api';
+import { inventoryKey } from '../../lib/inventory-cache';
 import { useRollBonus } from '../../lib/roll-bonus-context';
 import { TableRollBonusBar } from './RollBonusProvider';
 import { CharacterSheetView, type SheetContext } from './CharacterSheetView';
@@ -19,6 +20,60 @@ function errorMessage(error: unknown) {
 function useSheetContext(campaignId: string, requested: SheetContext, open: boolean): SheetContext {
   const campaign = useQuery({ queryKey: ['campaign', campaignId], queryFn: () => api.campaign(campaignId), enabled: open });
   return campaign.data?.archivedAt ? 'read' : requested;
+}
+
+function itemTransfer(characterId: string, itemId: string, quantity: number, direction: 'toCharacter' | 'toChest'): InventoryTransferInput {
+  if (direction === 'toChest') return { kind: 'item', itemId, quantity, direction };
+  return { kind: 'item', itemId, quantity, direction, characterId };
+}
+
+function transferItemHandler(enabled: boolean, characterId: string, mutate: (input: InventoryTransferInput) => void) {
+  if (!enabled) return undefined;
+  return (itemId: string, quantity: number, direction: 'toCharacter' | 'toChest') =>
+    mutate(itemTransfer(characterId, itemId, quantity, direction));
+}
+
+function transferCoinsHandler(enabled: boolean, characterId: string, mutate: (input: InventoryTransferInput) => void) {
+  if (!enabled) return undefined;
+  return (direction: 'toCharacter' | 'toChest', coins: Partial<Coins>) =>
+    mutate({ kind: 'coins', direction, characterId, coins });
+}
+
+function inventoryErrorOf(inventory: { isError: boolean; error: unknown }, transfer: { isError: boolean; error: unknown }) {
+  if (inventory.isError) return errorMessage(inventory.error);
+  if (transfer.isError) return errorMessage(transfer.error);
+  return null;
+}
+
+function errorText(isError: boolean, error: unknown) {
+  return isError ? errorMessage(error) : null;
+}
+
+function stateChangeHandler(isOwner: boolean, mutate: (state: CharacterStateInput) => void) {
+  if (!isOwner) return undefined;
+  return (state: CharacterStateInput) => mutate(state);
+}
+
+function editHandler(onEdit: ((sheet: CharacterSheet) => void) | undefined, character: CharacterSheet) {
+  if (!onEdit) return undefined;
+  return () => onEdit(character);
+}
+
+function showBonusBar(character: CharacterSheet | undefined, isOwner: boolean, context: SheetContext) {
+  return Boolean(character && isOwner && context === 'table');
+}
+
+function sheetTitle(character: CharacterSheet | undefined) {
+  return character ? character.name : 'Ficha';
+}
+
+function sheetDescription(character: CharacterSheet | undefined) {
+  if (!character) return 'Carregando ficha…';
+  return `${character.race} · ${character.class} · nível ${character.level}`;
+}
+
+function canTransferToSheet(isOwner: boolean, context: SheetContext) {
+  return isOwner && context === 'table';
 }
 
 export function CharacterSheetDialog({
@@ -54,6 +109,11 @@ export function CharacterSheetDialog({
   });
   const character = sheet.data?.character;
   const context = useSheetContext(campaignId, requested, open);
+  const inventory = useQuery({
+    queryKey: inventoryKey(campaignId),
+    queryFn: () => api.inventory(campaignId),
+    enabled: open,
+  });
 
   const queryClient = useQueryClient();
   // At the Mesa, the modifiers in the bar go with the sheet's rolls too.
@@ -84,8 +144,18 @@ export function CharacterSheetDialog({
       onDeleted();
     },
   });
+  const transfer = useMutation({
+    mutationFn: (input: InventoryTransferInput) => api.transferInventory(campaignId, input),
+    onSuccess: (response) => {
+      queryClient.setQueryData(inventoryKey(campaignId), response);
+      void queryClient.invalidateQueries({ queryKey: ['character', campaignId, characterId] });
+      void queryClient.invalidateQueries({ queryKey: ['characters', campaignId] });
+      void queryClient.invalidateQueries({ queryKey: ['my-characters'] });
+    },
+  });
 
   const isOwner = character?.ownerId === currentUserId;
+  const canTransfer = canTransferToSheet(isOwner, context);
 
   return (
     <Dialog
@@ -99,12 +169,11 @@ export function CharacterSheetDialog({
           roll.reset();
           changeState.reset();
           remove.reset();
+          transfer.reset();
         }
       }}
-      title={character?.name ?? 'Ficha'}
-      description={
-        character ? `${character.race} · ${character.class} · nível ${character.level}` : 'Carregando ficha…'
-      }
+      title={sheetTitle(character)}
+      description={sheetDescription(character)}
     >
       {sheet.isPending && (
         <div className={stack} aria-busy="true" aria-label="Carregando ficha">
@@ -127,7 +196,7 @@ export function CharacterSheetDialog({
         </div>
       )}
 
-      {character && isOwner && context === 'table' && <TableRollBonusBar />}
+      {showBonusBar(character, isOwner, context) && <TableRollBonusBar />}
       {character && (
         <CharacterSheetView
           character={character}
@@ -135,16 +204,22 @@ export function CharacterSheetDialog({
           canDelete={isOwner || isMaster}
           context={context}
           rolling={roll.isPending}
-          rollError={roll.isError ? errorMessage(roll.error) : null}
+          rollError={errorText(roll.isError, roll.error)}
           lastRoll={lastRoll}
           stateSaving={changeState.isPending}
-          stateError={changeState.isError ? errorMessage(changeState.error) : null}
-          onStateChange={isOwner ? (state) => changeState.mutate(state) : undefined}
+          stateError={errorText(changeState.isError, changeState.error)}
+          onStateChange={stateChangeHandler(isOwner, changeState.mutate)}
           confirmingDelete={confirmingDelete}
           deleting={remove.isPending}
-          deleteError={remove.isError ? errorMessage(remove.error) : null}
+          deleteError={errorText(remove.isError, remove.error)}
+          inventory={inventory.data?.inventory}
+          inventoryLoading={inventory.isPending}
+          inventorySaving={transfer.isPending}
+          inventoryError={inventoryErrorOf(inventory, transfer)}
+          onTransferItem={transferItemHandler(canTransfer, characterId, transfer.mutate)}
+          onTransferCoins={transferCoinsHandler(canTransfer, characterId, transfer.mutate)}
           onRoll={roll.mutate}
-          onEdit={onEdit && (() => onEdit(character))}
+          onEdit={editHandler(onEdit, character)}
           onAskDelete={() => setConfirmingDelete(true)}
           onCancelDelete={() => setConfirmingDelete(false)}
           onConfirmDelete={() => remove.mutate()}

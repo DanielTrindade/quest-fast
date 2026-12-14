@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { keepsConcentration, type CharacterSheet, type CharacterStateInput } from '@quest-fast/shared';
+import { applyCoinDelta, keepsConcentration, type CharacterSheet, type CharacterStateInput } from '@quest-fast/shared';
 import { CharacterSheetView } from '../screens/campaign/CharacterSheetView';
 import { hazinDan, lyraVentoclaro } from './fixtures/characters';
 
@@ -16,11 +16,13 @@ const handlers = {
 
 /** What the server does with a state change, so the controls work in the lab. */
 function applyState(character: CharacterSheet, state: CharacterStateInput): CharacterSheet {
-  const { spellSlotsSpent, ...rest } = state;
+  const { spellSlotsSpent, coinsDelta, ...rest } = state;
   const hpCurrent = rest.hpCurrent ?? character.hpCurrent;
+  const appliedCoins = coinsDelta ? applyCoinDelta(character.coins, coinsDelta) : null;
   return {
     ...character,
     ...rest,
+    coins: appliedCoins && 'coins' in appliedCoins ? appliedCoins.coins : character.coins,
     // Like the server: the fall ends a concentration.
     concentrating: keepsConcentration(rest.concentrating ?? character.concentrating, hpCurrent),
     spellSlots: spellSlotsSpent
@@ -107,6 +109,30 @@ export const Inventario: Story = {
     for (const region of within(canvasElement).getAllByRole('region', { name: /^Tema / })) {
       await userEvent.click(within(region).getByRole('tab', { name: 'Inventário e história' }));
       await expect(within(region).getByText('Amuleto da Saúde')).toBeVisible();
+    }
+  },
+};
+
+export const InventarioComBau: Story = {
+  name: 'Inventário com o baú do grupo',
+  args: {
+    character: lyraVentoclaro,
+    inventory: {
+      coins: { cp: 4, sp: 0, ep: 0, gp: 25, pp: 0 },
+      items: [
+        { id: 'i1', characterId: 'lyra', name: 'Amuleto da Saúde', quantity: 1, note: 'Sintonizado' },
+        { id: 'i2', characterId: null, name: 'Poção de cura', quantity: 2, note: 'Vermelha' },
+      ],
+    },
+    onTransferItem: noop,
+    onTransferCoins: noop,
+  },
+  play: async ({ canvasElement }) => {
+    for (const region of within(canvasElement).getAllByRole('region', { name: /^Tema / })) {
+      await userEvent.click(within(region).getByRole('tab', { name: 'Inventário e história' }));
+      await expect(within(region).getByRole('heading', { name: 'Inventário do grupo' })).toBeVisible();
+      await expect(within(region).getByRole('button', { name: 'Mover para o baú' })).toBeVisible();
+      await expect(within(region).getByRole('button', { name: 'Pegar para a ficha' })).toBeVisible();
     }
   },
 };

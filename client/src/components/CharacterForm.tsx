@@ -20,7 +20,6 @@ import {
   type CharacterInput,
   type CharacterSheet,
   type Coin,
-  type Coins,
   type HitDie,
   type ImportedAttack,
   type ImportedSheet,
@@ -46,6 +45,7 @@ import { UnreadableSheetError, readSheetPdf } from '../lib/sheet-pdf';
 import { ABILITY_LABELS, SKILL_LABELS } from '../lib/5e';
 import { ARMOR_TRAINING_LABELS, COIN_LABELS, SIZE_LABELS, circleLabel, signedBonus } from '../lib/sheet-labels';
 import { newRowId, numberValue, toAttackInputs, toFormAttacks } from '../lib/form-attacks';
+import { formCoins } from '../lib/form-coins';
 import { abilitiesGrid, checkChip, fieldset, fileButton, form, formTabs, grid2, grid3, itemCard, itemHead, legendNote, lock } from './form-styles';
 import { checkLabel } from './ui/segmented';
 
@@ -704,6 +704,7 @@ export function CharacterForm({ campaignId, character, onSaved, onSaveError, onR
     }
   };
 
+  const coins = formCoins(state.coins, character?.coins ?? null);
   const buildInput = (): CharacterInput => ({
     name: state.name.trim(),
     race: state.race.trim(),
@@ -753,7 +754,7 @@ export function CharacterForm({ campaignId, character, onSaved, onSaveError, onR
     languages: state.languages.trim(),
     equipment: state.equipment.trim(),
     attunedItems: state.attunedItems.map((item) => item.trim()).filter(Boolean),
-    coins: Object.fromEntries(COINS.map((coin) => [coin, numberValue(state.coins[coin])])) as Coins,
+    ...(coins === undefined ? {} : { coins }),
     avatarAssetId: state.avatarAssetId,
   });
 

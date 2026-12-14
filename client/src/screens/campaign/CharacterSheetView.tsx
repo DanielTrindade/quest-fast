@@ -19,6 +19,8 @@ import {
   type Ability,
   type CharacterSheet,
   type CharacterStateInput,
+  type Coins,
+  type InventoryView,
   type LinkedRollRequest,
   type RollMode,
   type RollPayload,
@@ -40,6 +42,7 @@ import { HitDiceTracker } from '../../components/HitDiceTracker';
 import { HitPointsTracker } from '../../components/HitPointsTracker';
 import { RollModeControl } from '../../components/RollModeControl';
 import { SheetIdentity } from '../../components/SheetIdentity';
+import { SheetInventory } from '../../components/SheetInventory';
 import { SheetTabPanel, SheetTabs } from '../../components/SheetTabs';
 import { Skeleton } from '../../components/Skeleton';
 import { SpellList } from '../../components/SpellList';
@@ -302,6 +305,12 @@ function InventoryTab({
   editable,
   pending,
   onChange,
+  inventory,
+  inventoryLoading = false,
+  inventorySaving = false,
+  inventoryError = null,
+  onTransferItem,
+  onTransferCoins,
 }: {
   character: CharacterSheet;
   idPrefix: string;
@@ -309,6 +318,12 @@ function InventoryTab({
   editable: boolean;
   pending: boolean;
   onChange: (state: CharacterStateInput) => void;
+  inventory?: InventoryView;
+  inventoryLoading?: boolean;
+  inventorySaving?: boolean;
+  inventoryError?: string | null;
+  onTransferItem?: (itemId: string, quantity: number, direction: 'toCharacter' | 'toChest') => void;
+  onTransferCoins?: (direction: 'toCharacter' | 'toChest', coins: Partial<Coins>) => void;
 }) {
   return (
     <SheetTabPanel idPrefix={idPrefix} id="inventory" active={active}>
@@ -340,6 +355,23 @@ function InventoryTab({
           ? <p className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{character.equipment}</p>
           : <p className={sheetEmpty}>Nenhum equipamento registrado.</p>}
       </section>
+      {inventoryLoading ? (
+        <Skeleton shape="panel" label="Carregando o inventário do grupo" />
+      ) : inventory ? (
+        <SheetInventory
+          characterName={character.name}
+          characterId={character.id}
+          items={inventory.items}
+          chestCoins={inventory.coins}
+          editable={editable && Boolean(onTransferItem)}
+          pending={inventorySaving}
+          error={inventoryError}
+          onMoveItem={onTransferItem}
+          onTransferCoins={onTransferCoins}
+        />
+      ) : inventoryError ? (
+        <p role="alert" className="m-0 text-small text-danger-text">{inventoryError}</p>
+      ) : null}
       <section className="grid min-w-0 gap-2">
         <h3 className="mt-2 font-display text-h2 font-semibold">Itens mágicos sintonizados</h3>
         <AttunedItems items={character.attunedItems} />
@@ -348,7 +380,7 @@ function InventoryTab({
         <h3 className="mt-2 font-display text-h2 font-semibold">Moedas</h3>
         {/* Remounted when the saved coins change, which resets the draft. */}
         <CoinPurse key={JSON.stringify(character.coins)} coins={character.coins} editable={editable}
-          pending={pending} onSave={(coins) => onChange({ coins })} />
+          pending={pending} onSave={(delta) => onChange({ coinsDelta: delta })} />
       </section>
     </SheetTabPanel>
   );
@@ -465,11 +497,17 @@ export function CharacterSheetView({
   lastRoll = null,
   stateSaving = false,
   stateError = null,
+  inventory,
+  inventoryLoading = false,
+  inventorySaving = false,
+  inventoryError = null,
   confirmingDelete = false,
   deleting = false,
   deleteError = null,
   onRoll,
   onStateChange,
+  onTransferItem,
+  onTransferCoins,
   onEdit,
   onAskDelete,
   onCancelDelete,
@@ -484,12 +522,18 @@ export function CharacterSheetView({
   lastRoll?: RollPayload | null;
   stateSaving?: boolean;
   stateError?: string | null;
+  inventory?: InventoryView;
+  inventoryLoading?: boolean;
+  inventorySaving?: boolean;
+  inventoryError?: string | null;
   confirmingDelete?: boolean;
   deleting?: boolean;
   deleteError?: string | null;
   onRoll: (request: LinkedRollRequest) => void;
   /** Absent means read-only state, as for anyone but the owner. */
   onStateChange?: (state: CharacterStateInput) => void;
+  onTransferItem?: (itemId: string, quantity: number, direction: 'toCharacter' | 'toChest') => void;
+  onTransferCoins?: (direction: 'toCharacter' | 'toChest', coins: Partial<Coins>) => void;
   /** Absent where the sheet is not edited, as on the table. */
   onEdit?: () => void;
   onAskDelete: () => void;
@@ -538,7 +582,9 @@ export function CharacterSheetView({
         <CharacterTab {...tabProps} active={tab} />
         <SpellsTab {...liveTabProps} active={tab} />
         <InventoryTab character={character} idPrefix={tabsId} active={tab}
-          editable={canChangeState} pending={stateSaving} onChange={change} />
+          editable={canChangeState} pending={stateSaving} onChange={change}
+          inventory={inventory} inventoryLoading={inventoryLoading} inventorySaving={inventorySaving}
+          inventoryError={inventoryError} onTransferItem={onTransferItem} onTransferCoins={onTransferCoins} />
 
         {deleteError && (
           <p role="alert" className="text-small text-danger-text">
