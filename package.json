@@ -31,7 +31,8 @@
     "verify:app": "node scripts/verify-app.mjs",
     "verify:group": "node scripts/verify-group.mjs",
     "doctor": "react-doctor --blocking warning",
-    "simulate:encounter": "node scripts/simulate-encounter.mjs"
+    "simulate:encounter": "node scripts/simulate-encounter.mjs",
+    "measure:feed": "node scripts/measure-feed-retention.mjs"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
