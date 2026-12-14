@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { eq } from 'drizzle-orm';
-import { characters, scenes } from '@quest-fast/db';
+import { characters, scenes, tokens } from '@quest-fast/db';
 import type { EncounterView, SceneResponse, SceneView, TokenView } from '@quest-fast/shared';
 import { body, testImageBytes } from '../testing.ts';
 import { advance, byName, encounterOf, runningEncounter, send, setup, type Setup } from '../combat/test-setup.ts';
@@ -78,6 +78,19 @@ test("a player moves their character only on its turn, and only as far as its sp
 
   // A player never moves for free.
   assert.equal((await move('Kaelen', 50, 50, s.player, { free: true })).status, 403);
+});
+
+test('a large creature pays the displacement of the move, not a cost per occupied square', async () => {
+  const { s, path, id, move, fight } = await battle();
+  await encounterOf(await advance(s.master, path, id('Goblin 1')));
+  s.app.db.update(characters).set({ size: 'large' }).where(eq(characters.id, s.kaelen.id)).run();
+  s.app.db.update(tokens).set({ x: 60, y: 60 }).where(eq(tokens.characterId, s.kaelen.id)).run();
+
+  // One square to the right (20 px): 1.5 m, not four squares for the 2 × 2 token.
+  await sceneOf(await move('Kaelen', 60 + CELL, 60, s.player));
+  const turn = byName(await fight(), 'Kaelen').turn;
+  assert.equal(turn?.movementUsed, 1.5);
+  assert.equal(turn?.movementLeft, 7.5);
 });
 
 test("the master's move of the combatant whose turn it is spends its movement, unless it is free", async () => {
