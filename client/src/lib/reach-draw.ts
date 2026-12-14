@@ -1,4 +1,4 @@
-import { formatMeters, movementCost, reachArea, squaresBetween, type Size, type SquareGrid } from '@quest-fast/shared';
+import { formatMeters, movementCost, reachArea, squaresBetween, type GridSettings, type Size, type SquareGrid } from '@quest-fast/shared';
 import type { MapView } from './map-view';
 import { toScreenPoint } from './token-geometry';
 
@@ -17,6 +17,10 @@ function colours(themed: Element) {
 
 /** An attack's range on the map: the token it starts from and the distances, in metres. */
 export type ShownRange = { tokenId: string; normal: number; long: number | null };
+
+function layoutGrid(input: { cellSize: number; grid?: GridSettings }): GridSettings {
+  return input.grid ?? { enabled: true, cellSize: input.cellSize, offsetX: 0, offsetY: 0, snap: true, opacity: 0 };
+}
 
 /** One outline with its halo, so it reads over any map. */
 function outline(context: CanvasRenderingContext2D, box: { x: number; y: number; width: number; height: number }, stroke: string, halo: string, width: number, alpha: number) {
@@ -39,11 +43,12 @@ function outline(context: CanvasRenderingContext2D, box: { x: number; y: number;
  */
 export function drawAttackRange(
   context: CanvasRenderingContext2D,
-  input: { token: Point & { size: Size }; normal: number; long: number | null; cellSize: number; map: { width: number; height: number }; view: MapView; themed: Element },
+  input: { token: Point & { size: Size }; normal: number; long: number | null; cellSize: number; grid?: GridSettings; map: { width: number; height: number }; view: MapView; themed: Element },
 ) {
   const { range, halo } = colours(input.themed);
+  const grid = layoutGrid(input);
   const box = (meters: number) => {
-    const area = reachArea(input.token, meters, { cellSize: input.cellSize }, input.map);
+    const area = reachArea(input.token, meters, grid, input.map);
     const from = toScreenPoint(input.view, { x: area.left, y: area.top });
     const to = toScreenPoint(input.view, { x: area.right, y: area.bottom });
     return { x: from.x + 1, y: from.y + 1, width: to.x - from.x - 2, height: to.y - from.y - 2 };
@@ -69,15 +74,16 @@ const MIN_TILE = 14;
  */
 export function drawReach(
   context: CanvasRenderingContext2D,
-  input: { token: Point & { size: Size }; meters: number; cellSize: number; map: { width: number; height: number }; view: MapView; themed: Element; alpha?: number },
+  input: { token: Point & { size: Size }; meters: number; cellSize: number; grid?: GridSettings; map: { width: number; height: number }; view: MapView; themed: Element; alpha?: number },
 ) {
-  const area = reachArea(input.token, input.meters, { cellSize: input.cellSize }, input.map);
+  const grid = layoutGrid(input);
+  const area = reachArea(input.token, input.meters, grid, input.map);
   if (area.squares === 0) return;
   const { reach, halo } = colours(input.themed);
   const alpha = input.alpha ?? 1;
   const topLeft = toScreenPoint(input.view, { x: area.left, y: area.top });
   const bottomRight = toScreenPoint(input.view, { x: area.right, y: area.bottom });
-  const side = input.cellSize * input.view.scale;
+  const side = grid.cellSize * input.view.scale;
   context.save();
   context.fillStyle = reach;
   context.strokeStyle = reach;
@@ -89,10 +95,10 @@ export function drawReach(
     const inset = Math.min(3, side * 0.06);
     context.lineWidth = 1;
     context.beginPath();
-    for (let top = area.top; top < area.bottom - 1e-6; top += input.cellSize) {
-      for (let left = area.left; left < area.right - 1e-6; left += input.cellSize) {
+    for (let top = area.top; top < area.bottom - 1e-6; top += grid.cellSize) {
+      for (let left = area.left; left < area.right - 1e-6; left += grid.cellSize) {
         const from = toScreenPoint(input.view, { x: left, y: top });
-        const to = toScreenPoint(input.view, { x: Math.min(left + input.cellSize, area.right), y: Math.min(top + input.cellSize, area.bottom) });
+        const to = toScreenPoint(input.view, { x: Math.min(left + grid.cellSize, area.right), y: Math.min(top + grid.cellSize, area.bottom) });
         context.roundRect(from.x + inset, from.y + inset, to.x - from.x - inset * 2, to.y - from.y - inset * 2, 4);
       }
     }

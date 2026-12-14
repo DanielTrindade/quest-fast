@@ -345,7 +345,7 @@ export function useTokenLayer(options: TokenLayerOptions & LayerWiring): { cance
       if (ranged && current.attackRange) {
         drawAttackRange(context, {
           token: { ...ranged.at, size: ranged.size }, normal: current.attackRange.normal, long: current.attackRange.long,
-          cellSize: current.grid.cellSize, map: current.map, view, themed,
+          cellSize: current.grid.cellSize, grid: current.grid, map: current.map, view, themed,
         });
       }
       const dragging = drag.current?.started ? drag.current : null;
@@ -355,7 +355,7 @@ export function useTokenLayer(options: TokenLayerOptions & LayerWiring): { cance
         const saved = { x: token.x, y: token.y };
         const lifted = dragging ? (prefersReducedMotion() ? 1 : easeSettle(Math.min(1, (now - dragging.liftedAt) / PICKUP_MS))) : 0;
         drawReach(context, {
-          token: { ...saved, size: token.size }, meters: token.reach.left, cellSize: current.grid.cellSize, map: current.map, view, themed,
+          token: { ...saved, size: token.size }, meters: token.reach.left, cellSize: current.grid.cellSize, grid: current.grid, map: current.map, view, themed,
           alpha: IDLE_REACH + (1 - IDLE_REACH) * lifted,
         });
         const target = dragging ? dragging.aim.rest : current.pendingMove?.tokenId === token.id ? token.at : null;
