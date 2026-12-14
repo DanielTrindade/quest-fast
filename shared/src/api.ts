@@ -13,6 +13,7 @@ import type { SaveBonuses, SaveEffect, SaveRoll } from './attack.ts';
 import type { ActiveCondition, COMBATANT_SOURCES, CombatReminder, ENCOUNTER_STATUSES, HealthBand, HpOperation } from './combat.ts';
 import type { CombatEffect, CombatEffectInput, CombatEffectSummary } from './effects.ts';
 import type { SummonInitiativeMode, SummonLinkInput } from './summons.ts';
+import type { CoinDelta, InventoryItemFields, InventoryItemView, InventoryView } from './inventory.ts';
 
 /**
  * Contract between server and client. Dates travel as ISO 8601; formatting
@@ -272,6 +273,8 @@ export type CharacterStateInput = {
   /** Nine spent counts, 1st to 9th circle. */
   spellSlotsSpent?: number[];
   coins?: Coins;
+  /** A change by amount, never a final balance: two at the same time both count. */
+  coinsDelta?: CoinDelta;
   /** The whole list. The sheet sets no duration: one already counting in a fight is kept. */
   conditions?: ActiveCondition[];
   concentrating?: boolean;
@@ -300,6 +303,12 @@ export type CharacterResponse = { character: CharacterSheet };
 /** A sheet in the account gallery, with the campaign it belongs to and whether that campaign is archived. */
 export type MyCharacter = CharacterSheet & { campaignName: string; campaignArchivedAt: string | null };
 export type MyCharacterListResponse = { characters: MyCharacter[] };
+
+export type InventoryItemInput = InventoryItemFields & { characterId?: string | null };
+export type InventoryItemPatch = Partial<InventoryItemFields>;
+export type InventoryCoinsInput = { delta: CoinDelta };
+export type InventoryResponse = { inventory: InventoryView };
+export type InventoryItemResponse = { item: InventoryItemView };
 
 export type Asset = {
   id: string;
@@ -557,6 +566,11 @@ export type SocketMessage =
    * what each one may read.
    */
   | { type: 'world.changed' }
+  /**
+   * The group inventory, a character's items or coins changed. A hint with no
+   * data, to every member: the client asks the server again.
+   */
+  | { type: 'inventory.changed' }
   /** The campaign was archived or reopened: a hint with no data, the client reads the campaign again. */
   | { type: 'campaign.changed' };
 
