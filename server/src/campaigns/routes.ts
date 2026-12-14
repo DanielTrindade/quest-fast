@@ -49,7 +49,7 @@ export function campaignRoutes(attempts: AttemptLimiter) {
 
   routes.post('/', async (c) => {
     const { db } = c.var.deps;
-    const body = await c.req.json().catch(() => ({}));
+    const body = (await c.req.json().catch(() => null)) as { name?: unknown; description?: unknown } | null;
     const name = validText(body?.name, NAME_LIMIT);
     if (!name) return c.json({ error: `Informe um nome de até ${NAME_LIMIT} caracteres.` }, 422);
 
@@ -93,7 +93,7 @@ export function campaignRoutes(attempts: AttemptLimiter) {
 
   routes.post('/join', async (c) => {
     const { db } = c.var.deps;
-    const body = await c.req.json().catch(() => ({}));
+    const body = (await c.req.json().catch(() => null)) as { code?: unknown } | null;
     const code = typeof body?.code === 'string' ? normalizeInviteCode(body.code) : undefined;
     if (!code) return c.json({ error: 'Código de convite inválido.' }, 422);
 
