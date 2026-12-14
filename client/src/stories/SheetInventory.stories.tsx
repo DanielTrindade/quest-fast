@@ -32,7 +32,7 @@ export const Dono: Story = {
       await expect(page.getByRole('heading', { name: 'Inventário do grupo' })).toBeVisible();
       await expect(page.getByText('Machado Grande Hetto')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Mover para o baú' })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Pegar para a ficha' })).toBeVisible();
+      await expect(page.getAllByRole('button', { name: 'Pegar para a ficha' })).toHaveLength(2);
       await userEvent.type(page.getByLabelText('Ouro (PO) a mover'), '5');
       await expect(page.getByRole('button', { name: 'Levar para a ficha' })).toBeEnabled();
       await userEvent.click(page.getByRole('button', { name: 'Levar para a ficha' }));

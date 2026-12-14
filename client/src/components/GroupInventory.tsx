@@ -524,7 +524,8 @@ export function GroupInventory({
   };
 
   return (
-    <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
+    <div className="@container min-w-0">
+      <div className="grid min-w-0 items-start gap-6 @min-[880px]:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
       <Surface className="grid min-w-0 gap-4">
         <h2 className="m-0 font-display text-h1 font-semibold">Baú do grupo</h2>
         <section aria-label="Moedas do baú" className="grid min-w-0 gap-3">
@@ -592,6 +593,7 @@ export function GroupInventory({
           )}
         </section>
       </Surface>
+      </div>
     </div>
   );
 }
