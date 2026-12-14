@@ -580,6 +580,20 @@ que o `TokenView` do mestre traz `combatantHidden`.
   abandonada ou a vez que passa devolvem o token, sem gastar. O alcance
   (`TokenView.reach`) é calculado no servidor, e o de criatura não chega ao
   jogador.
+- **Tamanho de criatura (#194).** Um token ocupa as casas do seu tamanho no
+  grid — Minúsculo e Pequeno/Médio 1×1, Grande 2×2, Enorme 3×3, Imenso 4×4 —
+  calculadas pela posição encaixada (`occupiedCells`, em
+  `shared/src/battlefield.ts`), mesmo quando está fora do encaixe; sem grid,
+  nenhuma. A distância entre dois tokens sai das casas ocupadas mais próximas,
+  com a diagonal valendo uma casa (`squaresBetweenTokens` e
+  `metersBetweenTokens`, em `shared/src/turn.ts`); adjacentes ficam a uma casa
+  e sobrepostos a zero. `tokenAreaCells` e `tokenInArea`, em
+  `shared/src/areas.ts`, cruzam as casas ocupadas com as da área: qualquer
+  casa basta, inclusive só a borda de um token grande, e a #196 usa essa
+  interseção para pré-selecionar alvos. O alcance desenhado (`reachArea`) cresce
+  a partir das casas ocupadas; o movimento continua cobrando o deslocamento da
+  criatura, uma vez, sem multiplicar pelas casas que ela ocupa, e o alcance
+  segue só informativo.
 - **Travas em memória, num só processo.** `createTokenLocks` guarda quem
   arrasta cada token e a última posição recebida. Uma trava que expira sem
   movimento, ou cujo dono fecha o último socket na campanha, é *abandonada*: o
