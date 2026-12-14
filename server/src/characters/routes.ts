@@ -10,7 +10,10 @@ import {
   COINS,
   SPELL_SLOT_CAPS,
   abilityModifier,
+  applyCoinDelta,
+  coinChangeMessage,
   emptyCoins,
+  parseCoinDelta,
   emptySpellSlots,
   fitStateToSheet,
   initiative,
@@ -488,7 +491,7 @@ function toSheet({ character: row, ownerName, avatarPath }: SelectedCharacter, s
   };
 }
 
-function checkAvatar(db: Db, campaignId: string, avatarAssetId: string | null) {
+function checkAvatar(db: Pick<Db, 'select'>, campaignId: string, avatarAssetId: string | null) {
   if (!avatarAssetId) return;
   const avatar = db.select().from(assets).where(eq(assets.id, avatarAssetId)).get();
   if (!avatar || avatar.campaignId !== campaignId) fail('Imagem de avatar inválida.');
@@ -526,13 +529,22 @@ function parseConditions(value: unknown, stored: readonly ActiveCondition[]): Ac
  */
 function parseStateInput(body: unknown, sheet: CharacterSheet, hpMax = sheet.hp) {
   const source = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+  let coins = parseCoins(source.coins);
+  if (source.coinsDelta !== undefined) {
+    if (source.coins !== undefined) fail('Envie moedas ou a mudança de moedas, não as duas.');
+    const parsed = parseCoinDelta(source.coinsDelta);
+    if ('error' in parsed) fail(parsed.error);
+    const applied = applyCoinDelta(sheet.coins, parsed.delta);
+    if ('error' in applied) fail(coinChangeMessage(applied.error));
+    coins = applied.coins;
+  }
   const state = {
     hpCurrent: optionalInteger(source.hpCurrent, 0, hpMax, 'PV atual deve estar entre 0 e o PV máximo.'),
     hpTemp: optionalInteger(source.hpTemp, L.hpTemp.min, L.hpTemp.max, `PV temporários devem estar entre ${L.hpTemp.min} e ${L.hpTemp.max}.`),
     hitDiceSpent: optionalInteger(source.hitDiceSpent, 0, sheet.level, 'Dados de vida gastos devem estar entre 0 e o nível.'),
     deathSaves: parseDeathSaves(source.deathSaves),
     heroicInspiration: optionalBoolean(source.heroicInspiration, 'Inspiração heroica'),
-    coins: parseCoins(source.coins),
+    coins,
     spellSlots: undefined as CharacterSheet['spellSlots'] | undefined,
     conditions: parseConditions(source.conditions, sheet.conditions),
     concentrating: optionalBoolean(source.concentrating, 'Concentração'),
@@ -638,42 +650,48 @@ export function characterRoutes() {
 
   routes.patch('/:characterId', requireCampaignRole(), async (c) => {
     const { db } = c.var.deps;
-    const row = characterSelect(db, c.var.campaignId, c.req.param('characterId'));
-    if (!row) return c.json({ error: 'Personagem não encontrado.' }, 404);
-    if (row.character.ownerId !== c.var.user.id) {
-      return c.json({ error: 'Apenas o dono da ficha pode editá-la.' }, 403);
-    }
-
-    const current = toSheet(row, c.var.deps.assets);
+    const characterId = c.req.param('characterId');
     const body = await c.req.json().catch(() => ({}));
-    const result = await withInput(() => {
-      const { core, official: sent } = parseCharacterInput(body);
-      checkAvatar(db, c.var.campaignId, core.avatarAssetId);
-      // Fields the request did not send keep their stored value.
-      const official = checkExpertise({ ...officialFromSheet(current), ...sent }, core.skills, sent.expertise !== undefined);
-      // Aid in the running fight still counts on top of the new maximum.
-      const hp = core.hp + hpMaxBonusOf(db, current.id);
-      const fitted = fitStateToSheet(current, { hp, level: core.level, spellSlotTotals: official.spellSlotTotals });
-      db.update(characters)
-        .set({
-          ...core,
-          ...officialColumns(official),
-          hpCurrent: fitted.hpCurrent,
-          hitDiceSpent: fitted.hitDiceSpent,
-          spellSlots: fitted.spellSlots,
-          updatedAt: new Date(),
-        })
-        .where(and(eq(characters.id, current.id), eq(characters.campaignId, c.var.campaignId)))
-        .run();
-    });
+    const result = await withInput(() =>
+      db.transaction((tx) => {
+        const row = characterSelect(tx, c.var.campaignId, characterId);
+        if (!row) return { status: 404 as const, error: 'Personagem não encontrado.' };
+        if (row.character.ownerId !== c.var.user.id) {
+          return { status: 403 as const, error: 'Apenas o dono da ficha pode editá-la.' };
+        }
+        const current = toSheet(row, c.var.deps.assets);
+        const { core, official: sent } = parseCharacterInput(body);
+        checkAvatar(tx, c.var.campaignId, core.avatarAssetId);
+        // Fields the request did not send keep their stored value.
+        const official = checkExpertise({ ...officialFromSheet(current), ...sent }, core.skills, sent.expertise !== undefined);
+        // Aid in the running fight still counts on top of the new maximum.
+        const hp = core.hp + hpMaxBonusOf(tx, current.id);
+        const fitted = fitStateToSheet(current, { hp, level: core.level, spellSlotTotals: official.spellSlotTotals });
+        const { coins: _coins, ...officialWithoutCoins } = officialColumns(official);
+        tx.update(characters)
+          .set({
+            ...core,
+            ...officialWithoutCoins,
+            ...(sent.coins === undefined ? {} : { coins: official.coins }),
+            hpCurrent: fitted.hpCurrent,
+            hitDiceSpent: fitted.hitDiceSpent,
+            spellSlots: fitted.spellSlots,
+            updatedAt: new Date(),
+          })
+          .where(and(eq(characters.id, current.id), eq(characters.campaignId, c.var.campaignId)))
+          .run();
+        return { id: current.id };
+      }),
+    );
     if (isInputError(result)) return c.json({ error: result.inputError }, 422);
+    if ('status' in result) return c.json({ error: result.error }, result.status);
     // Name, armor class and hit points show in the encounters the character is in.
-    publishCharacterEncounters(c.var.deps, c.var.campaignId, current.id);
+    publishCharacterEncounters(c.var.deps, c.var.campaignId, result.id);
     c.var.deps.hub.publishCharactersChanged(c.var.campaignId);
     // And its token on the map.
-    publishCharacterScenes(c.var.deps, c.var.campaignId, current.id);
+    publishCharacterScenes(c.var.deps, c.var.campaignId, result.id);
 
-    const updated = characterSelect(db, c.var.campaignId, current.id)!;
+    const updated = characterSelect(db, c.var.campaignId, result.id)!;
     return c.json({ character: toSheet(updated, c.var.deps.assets) });
   });
 
@@ -753,6 +771,7 @@ export function characterRoutes() {
     }
     deleteCharacter(c.var.deps, c.var.campaignId, row.character.id, { userId: c.var.user.id, userName: c.var.user.name });
     c.var.deps.hub.publishCharactersChanged(c.var.campaignId);
+    c.var.deps.hub.publishInventoryChanged(c.var.campaignId);
     return c.body(null, 204);
   });
 

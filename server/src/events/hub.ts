@@ -44,6 +44,8 @@ export type EventHub = {
    * each member may read of the world is filtered when it asks again.
    */
   publishWorldChanged(campaignId: string): void;
+  /** Sends `inventory.changed` to the whole room: a hint with no data, every member reads the same inventory. */
+  publishInventoryChanged(campaignId: string): void;
   /** Sends `campaign.changed` to the whole room: archived or reopened, a hint with no data. */
   publishCampaignChanged(campaignId: string): void;
   /**
@@ -162,6 +164,10 @@ export function createEventHub(): EventHub {
 
     publishWorldChanged(campaignId) {
       send(campaignId, () => ({ type: 'world.changed' }));
+    },
+
+    publishInventoryChanged(campaignId) {
+      send(campaignId, () => ({ type: 'inventory.changed' }));
     },
 
     publishCampaignChanged(campaignId) {
