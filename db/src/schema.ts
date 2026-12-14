@@ -91,6 +91,8 @@ export const campaigns = sqliteTable(
      * writes to it but (un)archiving, leaving and removing a member (#197).
      */
     archivedAt: integer('archived_at', { mode: 'timestamp' }),
+    /** The next session in UTC; each client formats it in its own time zone. */
+    nextSessionAt: integer('next_session_at', { mode: 'timestamp' }),
     createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(now),
   },
   (table) => [uniqueIndex('campaigns_invite_code_idx').on(table.inviteCode)],

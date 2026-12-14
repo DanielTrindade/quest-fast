@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { Hono, type Context as HonoContext } from 'hono';
 import { campaignBans, campaignMembers, campaigns, users, type Db } from '@quest-fast/db';
-import { normalizeInviteCode, type CampaignArchiveResponse } from '@quest-fast/shared';
+import { normalizeInviteCode, parseNextSessionAt, type CampaignArchiveResponse, type NextSessionResponse } from '@quest-fast/shared';
 import type { Context } from '../context.ts';
 import { banRoutes, isBanned } from './bans.ts';
 import { releaseControl } from '../combat/routes.ts';
@@ -67,6 +67,7 @@ export function campaignRoutes(attempts: AttemptLimiter) {
         role: 'master',
         inviteCode: campaign.inviteCode,
         archivedAt: null,
+        nextSessionAt: null,
       },
       201,
     );
@@ -143,7 +144,20 @@ export function campaignRoutes(attempts: AttemptLimiter) {
       // The code only exists in the master's response.
       ...(c.var.role === 'master' ? { inviteCode: campaign.inviteCode } : {}),
       archivedAt: campaign.archivedAt?.toISOString() ?? null,
+      nextSessionAt: campaign.nextSessionAt?.toISOString() ?? null,
     });
+  });
+
+  routes.patch('/:campaignId/next-session', requireCampaignRole('master'), async (c) => {
+    const { db, hub } = c.var.deps;
+    const body = (await c.req.json().catch(() => null)) as { nextSessionAt?: unknown } | null;
+    const parsed = parseNextSessionAt(body?.nextSessionAt);
+    if ('error' in parsed) return c.json({ error: parsed.error }, 422);
+    const nextSessionAt = parsed.value === null ? null : new Date(parsed.value);
+    db.update(campaigns).set({ nextSessionAt }).where(eq(campaigns.id, c.var.campaignId)).run();
+    hub.publishCampaignChanged(c.var.campaignId);
+    const answer: NextSessionResponse = { nextSessionAt: parsed.value };
+    return c.json(answer);
   });
 
   // Archiving is reversible and idempotent: setting the state it already has
