@@ -431,3 +431,12 @@ O primeiro acesso ensina pela ação, nas telas de verdade: boas-vindas com uma 
 - **Dica da primeira visita (`ScreenHint`).** Continua para o que se entende olhando, não fazendo: a Mesa do mestre (turno, mapa e grupo, com o Chat) e o Mundo (o que cada aba guarda e quem vê cada entrada; para o jogador, uma parada só). O jogador aprende a Mesa pela tarefa da rolagem. Cartão fixo no canto, que primeiro oferece o passeio e depois aponta uma parte por vez, sem escurecer a tela.
 - **Primeira rolagem (`FeedEventCard`, `firstRoll`).** A rolagem que completa o passo ganha, uma vez e só nesta aba, uma borda em `success` e a linha "Sua primeira rolagem na mesa". É o momento em que o produto faz sentido; leva uma marca discreta, sem confete.
 - **Movimento (Emil Kowalski).** Raro e de primeira vez: a dica-tarefa e a marca da primeira rolagem entram com 4 px de subida e opacidade em `--duration-settle` (`starting:`), o anel enche em 700 ms com `ease-settle` e o check do passo aparece sem atraso. Escolher um cartão só desloca a seta 2 px. Só `transform` e `opacity`, e nada disso anima com movimento reduzido.
+
+## Preparação e resumo de sessão (14 de dezembro de 2026)
+
+Sem token novo. As notas e resumos continuam no Diário do Mundo, com o mesmo editor; a Visão geral e o Preparo só abrem os atalhos.
+
+- **`NextSessionCard`** mostra a próxima sessão no fuso do navegador (`Intl`), com o aviso "Horário no seu fuso.". Para o mestre da mesa aberta, define, altera e limpa a data num formulário inline com `datetime-local`; a conversão para UTC fica em `lib/session-time.ts`. Em tela estreita os botões e o texto quebram linha dentro do painel. Sem data, o jogador lê que o mestre ainda vai marcar.
+- **`SessionPrepActions`** leva ao diário, cria uma nota de preparação pelo editor do Mundo (deep link para a aba Diário em modo de criação, privada por padrão) e abre o rascunho. Numa mesa arquivada sobra só "Abrir diário".
+- **`SummaryDraftDialog`** recebe início e fim em `datetime-local`, mostra o fuso e os limites (24 h, 200 eventos, 20.000 caracteres) e valida com o mesmo `parseSummaryDraftInput` do servidor. O rascunho nasce privado e a tela abre o Diário na entrada criada, com aviso do corte quando houver.
+- As stories ficam em `Componentes/Sessão`, `Componentes/SessionPrepActions` e `Componentes/SummaryDraftDialog`, e o Laboratório de dados extremos cobre Visão geral e Preparo com a próxima sessão marcada.

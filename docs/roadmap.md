@@ -3,7 +3,7 @@
 O que já existe, o que vem a seguir e o que está em aberto. Atualize este
 arquivo no PR que entrega ou muda o escopo de uma etapa.
 
-Atualizado em 2026-12-13.
+Atualizado em 2026-12-14.
 
 ## Entregue
 
@@ -435,6 +435,27 @@ Entrega em quatro PRs empilhados:
    em dois passos e atualização ao vivo pelo `world.changed`. O seed ganha
    NPC, quest, uma carta revelada a um jogador, um local privado e um diário.
 
+### Preparação e resumo de sessão
+
+A próxima data e hora da mesa, as notas de preparação privadas do mestre e o resumo
+de sessão ([#187](https://github.com/DanielTrindade/quest-fast/issues/187)):
+
+- **Próxima sessão — entregue.** `campaigns.next_session_at` em UTC, definida, alterada
+  e limpa pelo mestre (`PATCH /api/campaigns/:id/next-session`); todos os membros veem
+  na Visão geral no próprio fuso, e o Preparo também mostra e edita.
+- **Diário reaproveitado — entregue.** As notas de preparação e os resumos são diários
+  do Mundo (notas do mestre, visibilidade e data de sessão), com atalhos no Preparo e
+  na Visão geral para abrir o diário, criar uma nota privada e gerar o rascunho.
+- **Rascunho pelo feed — entregue.** `POST /api/campaigns/:id/world/summary-draft` monta
+  um texto determinístico (sem IA) dos eventos entre início e fim, no fuso informado
+  pelo cliente, sempre como diário privado. Passa cada evento pela projeção de jogador,
+  exclui rolagens secretas, combatentes ocultos e payloads redigidos, limita o período a
+  24 h, o texto a 200 eventos e 20.000 caracteres e avisa quando corta. A edição e a
+  revelação continuam no editor do Mundo.
+- **Retenção — decisão da #198.** O feed guarda o histórico completo com paginação; o
+  rascunho pode consultar sessões antigas. Qualquer descarte fica adiado até haver
+  medição de uso real.
+
 ### Arquivar campanha
 
 A saída para uma campanha criada por engano, ou que terminou (#197): o mestre
@@ -486,17 +507,16 @@ com spec própria:
    próximas e a área pegando a borda do token.
 5. Jogadores: notas privadas (#191), descanso (#190) e inventário do grupo
    (#192).
-6. O mestre entre sessões: tabelas aleatórias (#188), XP e tesouro (#189,
-   depois do inventário do grupo) e preparação e resumo de sessão (#187).
+6. O mestre entre sessões: tabelas aleatórias (#188) e XP e tesouro (#189,
+   depois do inventário do grupo).
 7. Mesa de treino (#206), quando começarem a chegar pessoas sem convite.
 
-A retenção do feed (#198) espera volume real, mas precisa estar decidida
-antes de o resumo da #187 depender do feed antigo.
+A retenção do feed (#198) foi decidida: o histórico fica completo com
+paginação; qualquer descarte espera medição de volume real.
 
 - **Mestre:** painel do grupo (CA, PV, percepção passiva, condições e
-  inspiração de todos) (#185); preparação e resumo de sessão (próxima data,
-  notas, resumo a partir do feed) (#187); tabelas aleatórias da campanha
-  roladas no feed (#188); distribuição de XP ou marcos e de tesouro (#189).
+  inspiração de todos) (#185); tabelas aleatórias da campanha roladas no feed
+  (#188); distribuição de XP ou marcos e de tesouro (#189).
   (Handouts revelados a todos ou a alguns jogadores entraram com a fase 3:
   uma entrada do Mundo revelada a alguns jogadores; a #186 foi fechada.)
 - **Jogadores:** descanso curto e longo assistido, com confirmação a cada
@@ -515,8 +535,8 @@ antes de o resumo da #187 depender do feed antigo.
 
 ## Questões em aberto
 
-- **Retenção do feed:** histórico completo ou últimos N eventos. Decidir
-  quando houver volume real (#198).
+- **Retenção do feed:** decisão da #198: histórico completo com paginação;
+  qualquer descarte espera medição de uso real (#198).
 
 ## Fora de escopo
 
