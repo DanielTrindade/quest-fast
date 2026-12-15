@@ -30,6 +30,8 @@ export type Context = {
     viewer?: UserRow;
     role: Role;
     campaignId: string;
+    /** Set by `requireCampaignRole`: whether the campaign is a private training table (#206). */
+    training: boolean;
     /** Set by `requireCampaignRole`: whether the campaign is archived (read-only). */
     archived: boolean;
     /** Set by `allowArchivedWrites` on the few routes that still write to an archived campaign. */

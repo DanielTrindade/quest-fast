@@ -329,12 +329,11 @@ const LINK_INVALID = 'Vínculo da invocação inválido.';
 
 /** A combatant and everyone up its chain of summoners, loops cut short. */
 function summonedBy(loaded: LoadedEncounter, combatantId: string): Set<string> {
-  const byId = new Map(loaded.combatants.map((combatant) => [combatant.row.id, combatant]));
   const chain = new Set<string>();
   let current: string | null = combatantId;
   while (current !== null && !chain.has(current)) {
     chain.add(current);
-    current = byId.get(current)?.row.summonerId ?? null;
+    current = loaded.combatants.find((combatant) => combatant.row.id === current)?.row.summonerId ?? null;
   }
   return chain;
 }
@@ -423,11 +422,10 @@ function addSummon(mutation: Mutation, body: Record<string, unknown>) {
 /** The feed tells each summon that came in, and who summoned it. */
 function tellJoined(mutation: Mutation, ids: readonly string[]) {
   const current = loadEncounter(mutation.tx, mutation.loaded.encounter);
-  const byId = new Map(current.combatants.map((combatant) => [combatant.row.id, combatant]));
   for (const id of ids) {
-    const summon = byId.get(id);
+    const summon = current.combatants.find((combatant) => combatant.row.id === id);
     if (!summon || !isSummon(summon.row)) continue;
-    const summoner = summon.row.summonerId !== null ? byId.get(summon.row.summonerId) : undefined;
+    const summoner = current.combatants.find((combatant) => combatant.row.id === summon.row.summonerId);
     tellSummon(mutation, summon, { action: 'joined', ...(summoner ? { summonerName: summoner.name } : {}) });
   }
 }

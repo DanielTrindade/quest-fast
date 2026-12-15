@@ -196,6 +196,7 @@ export function sceneRoutes() {
   routes.post('/', async (c, next) => {
     // Checked before the body limit, so a player learns nothing from the size.
     if (c.var.role !== 'master') return c.json({ error: MASTER_ONLY }, 403);
+    if (c.var.training) return c.json({ error: 'Não é possível enviar arquivos numa mesa de treino.' }, 409);
     return mapBody(c, next);
   }, async (c) => {
     const { db } = c.var.deps;
@@ -341,6 +342,7 @@ export function sceneRoutes() {
   });
 
   routes.put('/:sceneId/map', async (c, next) => {
+    if (c.var.training) return c.json({ error: 'Não é possível enviar arquivos numa mesa de treino.' }, 409);
     try {
       findScene(c, c.var.deps.db, { masterOnly: true });
     } catch (error) {

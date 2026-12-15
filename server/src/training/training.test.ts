@@ -32,7 +32,7 @@ import type {
 } from '@quest-fast/shared';
 import { generateInviteCode, NOT_A_MEMBER_CLOSE_CODE } from '@quest-fast/shared';
 import { SESSION_COOKIE } from '../auth/session.ts';
-import { asUser, body, createTestApp, createTestServer, signIn, testEnv } from '../testing.ts';
+import { asUser, body, createTestApp, createTestServer, signIn, testEnv, testImageFile } from '../testing.ts';
 import { advance, connect, send } from '../combat/test-setup.ts';
 import { cleanupExpiredTraining, TRAINING_MAP_PATH } from './service.ts';
 
@@ -290,6 +290,36 @@ test('asking again resumes the existing table and the database keeps one per acc
     for (let current = error; current instanceof Error; current = current.cause) uniqueError += ` ${current.message}`;
   }
   assert.match(uniqueError, /UNIQUE/);
+});
+
+test('asset and map uploads are refused in the training table', async () => {
+  const { a, ana } = await setup('master');
+  const created = await start(ana);
+  assert.ok(created.campaignId);
+  const seed = await seedOf(ana, created.campaignId);
+  const before = a.db.select().from(assets).where(eq(assets.campaignId, created.campaignId)).all().length;
+
+  const assetForm = new FormData();
+  assetForm.set('file', await testImageFile('png'));
+  const assetResponse = await ana(`${seed.root}/assets`, { method: 'POST', body: assetForm });
+  assert.equal(assetResponse.status, 409);
+  assert.match((await body<{ error: string }>(assetResponse)).error, /treino/);
+
+  const sceneForm = new FormData();
+  sceneForm.set('name', 'Outro mapa');
+  sceneForm.set('image', await testImageFile('png'));
+  const sceneResponse = await ana(`${seed.root}/scenes`, { method: 'POST', body: sceneForm });
+  assert.equal(sceneResponse.status, 409);
+  assert.match((await body<{ error: string }>(sceneResponse)).error, /treino/);
+
+  const mapForm = new FormData();
+  mapForm.set('image', await testImageFile('png'));
+  const mapResponse = await ana(`${seed.root}/scenes/${seed.scene.id}/map`, { method: 'PUT', body: mapForm });
+  assert.equal(mapResponse.status, 409);
+  assert.match((await body<{ error: string }>(mapResponse)).error, /treino/);
+
+  const after = a.db.select().from(assets).where(eq(assets.campaignId, created.campaignId)).all().length;
+  assert.equal(after, before);
 });
 
 test('two accounts share the static map path with one asset row each', async () => {

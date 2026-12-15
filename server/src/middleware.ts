@@ -83,6 +83,7 @@ export function requireCampaignRole(...allowedRoles: Role[]) {
     if (gated && !endWrite) return c.json({ error: 'Esta mesa está arquivada.' }, 409);
 
     c.set('role', member.role);
+    c.set('training', member.trainingUserId !== null);
     c.set('archived', archived);
     c.set('campaignId', campaignId);
     try {
