@@ -45,7 +45,7 @@ export function CampaignWorkspace({ campaignId, user }: {
   const campaign = useQuery({ queryKey: ['campaign', campaignId], queryFn: () => api.campaign(campaignId) });
   // No socket until the campaign answers: a 404 shows its error without a
   // connection retrying behind it.
-  const { status: socketStatus, channel } = useCampaignSocket(campaignId, campaign.isSuccess);
+  const { status: socketStatus, channel } = useCampaignSocket(campaignId, campaign.isSuccess, campaign.data?.training === true);
   const encounters = useQuery(encountersQuery(campaignId));
   const queryClient = useQueryClient();
   const reopen = useMutation({

@@ -13,7 +13,7 @@ export function TrainingPanel({ campaignId, className }: { campaignId: string; c
   const training = useQuery({
     queryKey: ['training'],
     queryFn: api.trainingStatus,
-    refetchInterval: (query) => (query.state.data?.completed ? false : 1500),
+    refetchInterval: (query) => (query.state.data?.completed ? false : 15000),
   });
   const completed = training.data?.completed === true;
   useEffect(() => {
