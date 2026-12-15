@@ -104,6 +104,12 @@ Tudo aqui é função pura, com teste unitário ao lado (`*.test.ts`, rodando no
   eventos são colunas JSON. Um campo novo dentro delas não ganha migração: o
   servidor lê o JSON antigo com o padrão documentado (um ataque salvo sem
   `kind` é uma rolagem de ataque).
+- **Mesa de treino (#206):** `campaigns.training_user_id` (nulo numa mesa real)
+  marca a campanha de treino de uma conta; o índice único parcial
+  `campaigns_training_user_idx` garante no máximo uma por conta no banco.
+  `campaigns.last_activity_at` alimenta a limpeza por inatividade de 7 dias.
+  A campanha de treino é uma campanha e um único membro (`master`), então
+  reaproveita ficha, combate, feed, chat, cena e socket sem afrouxar o RBAC.
 - **Personagem ativo:** `characters.active` marca o personagem que o jogador
   leva à mesa de uma campanha. O índice único parcial
   `characters_one_active_idx` (`campaign_id`, `owner_id` onde `active = 1`)
@@ -142,6 +148,7 @@ src/
   chat/           chat da mesa: mensagens, menções, retenção e limite de frequência
   assets/         upload e normalização de imagens (store em disco, no R2 ou em memória)
   events/         EventHub, persistência e redação do feed, WebSocket
+  training/       mesa de treino: seed, progresso validado, limpeza (rotas em /api/me/training)
   validation.ts   parsers de entrada compartilhados (InputError, ataques)
   testing.ts      helpers dos testes de integração
   seed-showcase.ts vitrine de dados para revisar a interface (usa a
@@ -154,6 +161,8 @@ montado em `app.ts`:
 | Prefixo | Módulo |
 | --- | --- |
 | `/api/auth` | `auth/` |
+| `/api/me/onboarding` | `onboarding/` |
+| `/api/me/training` | `training/` |
 | `/api/campaigns` | `campaigns/` |
 | `/api/invites` | `invites/` (público) |
 | `/invite/:code` | `invites/` (HTML do SPA com metas) |
@@ -358,6 +367,29 @@ ação acontece. Não há tour de telas nem vídeos.
   ler ou mudar o onboarding de outra conta. O patch relê o estado gravado e
   grava numa transação síncrona, então dois patches simultâneos (duas dicas
   dispensadas ao mesmo tempo) não apagam um ao outro.
+- **Mesa de treino (#206):** o passo opcional "Treinar um combate" dos
+  primeiros passos chama `POST /api/me/training`, que cria (ou retoma) a
+  campanha da conta com um personagem ativo, um goblin num encontro em
+  andamento, uma cena aberta com os dois tokens e o mapa compartilhado em
+  `client/public/training/table-map.jpg` (uma linha em `assets` por treino, com
+  o prefixo reservado `training/` resolvido por `AssetStore.urlFor`). O mapa
+  não é copiado por conta. O progresso (`GET /api/me/training`) é derivado pelo
+  servidor dos eventos e do estado da campanha: rolagem pela ficha, ataque ao
+  goblin com alvo, acerto e dano > 0 (erro não conta e pode ser refeito), token
+  movido da posição do seed, e, para o papel efetivo `master`/`both`, dano
+  pendente aplicado e turno passado. A última escrita que fecha os passos grava
+  `users.onboarding.trainingCompletedAt` na mesma transação; o cliente mostra
+  "Você está pronto para a mesa de verdade" sem sair da mesa. O botão "Voltar
+  às campanhas" (e "Encerrar treino", que não marca concluído) chama
+  `DELETE /api/me/training`: `closeWrites`, solta locks, `hub.kick`, apaga as
+  cenas antes da campanha (RESTRICT) e reabre as escritas. A varredura barata
+  na subida do servidor e ao criar treino apaga treinos concluídos cuja aba
+  fechou e os parados há 7 dias, sempre filtrando por `training_user_id` para
+  nunca apagar mesa real. A conta é a única membra (`master`), com ficha
+  própria; na Mesa da campanha de treino o cliente mostra também o painel do
+  personagem ao mestre, sem mudar RBAC. Treinos ficam fora de `/api/campaigns`,
+  `/api/me/characters` e dos fatos do onboarding, e convites (prévia, HTML,
+  cartão, `/join` e troca de código) não os enxergam.
 
 ### Rolagem e feed ao vivo
 
@@ -659,7 +691,10 @@ URL. O mesmo caminho é o arquivo no disco e a chave no bucket, então a URL é
 montada na leitura e trocar de armazenamento é copiar a pasta para o bucket,
 sem migração de dados. Cada caminho leva um UUID novo e nunca é sobrescrito,
 por isso o R2 entrega as imagens com cache permanente
-(`Cache-Control: immutable`).
+(`Cache-Control: immutable`). O prefixo reservado `training/` aponta para
+arquivos estáticos do próprio SPA (`client/public/training/...`): `urlFor`
+devolve `/<caminho>` em qualquer modo de armazenamento, e o upload nunca grava
+nesse prefixo.
 
 O servidor não confia no tipo nem no nome que o navegador manda: abre a imagem
 com `sharp` e guarda a própria cópia (`server/src/assets/image.ts`). O
@@ -787,6 +822,7 @@ O raciocínio completo, com alternativas descartadas, está em
 | Token: trava no `grab`, 30 Hz efêmero, interpolação, grava ao soltar | Liso para quem assiste com atraso de ~65 ms na LAN; último-a-escrever-vence faz o token pular entre dois jogadores | [spike do VTT](history/2026-11-12-vtt-spike.md) |
 | Onboarding no servidor, com progresso derivado dos dados | O tour não volta em outro aparelho, e os primeiros passos não podem ficar marcados sem a coisa feita (nem desmarcados depois de feita) | [Onboarding](#onboarding) |
 | Onboarding pela ação, sem tour de telas nem vídeos | Ensina no lugar onde se usa e com a ação de verdade; não envelhece a cada mudança de tela, como uma gravação envelheceria | [Onboarding](#onboarding) |
+| Mesa de treino como campanha real marcada, com seed e limpeza próprios | Reaproveita ficha, combate, mapa, feed e socket com o servidor validando cada passo; o isolamento vem da marca no banco, de um único membro e de filtros nas listas, fatos e convites | [Onboarding](#onboarding), [#206](https://github.com/DanielTrindade/quest-fast/issues/206) |
 | Mapas normalizados no servidor com `sharp` (mozjpeg, 4096 px) | Mapas da mesa caem para ~40 % sem perda visível; o servidor abre o arquivo em vez de confiar no tipo informado | [spike do VTT](history/2026-11-12-vtt-spike.md) |
 
 Decisão nova que mude um desses pontos, ou um dos princípios acima, deve ser

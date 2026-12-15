@@ -3,7 +3,7 @@
 O que já existe, o que vem a seguir e o que está em aberto. Atualize este
 arquivo no PR que entrega ou muda o escopo de uma etapa.
 
-Atualizado em 2026-12-13.
+Atualizado em 2026-12-14.
 
 ## Entregue
 
@@ -49,6 +49,16 @@ Atualizado em 2026-12-13.
   uma marca no feed. A Mesa do mestre e o Mundo têm uma dica na primeira
   visita. Quem chega por convite vai direto para a mesa, sem as boas-vindas. As
   contas criadas antes do onboarding só veem a dica do Mundo.
+- **Mesa de treino (#206):** o passo opcional "Treinar um combate" dos
+  primeiros passos (e o botão na lista de campanhas) cria ou retoma uma
+  campanha real marcada como treino, só da conta, com personagem pronto,
+  goblin num encontro em andamento e mapa compartilhado. O servidor valida os
+  passos (rolar pela ficha, atacar o goblin com alvo e dano, mover o token e,
+  para quem mestra, aplicar o dano pendente e passar o turno), guarda o
+  concluído no onboarding e o fechamento é "Você está pronto para a mesa de
+  verdade". Treinos ficam fora das campanhas, dos personagens e dos fatos do
+  onboarding, não aceitam convite e são apagados ao encerrar, ao concluir ou
+  após 7 dias sem atividade, preservando qualquer mesa real.
 
 ### Fase 2 — combate e bestiário
 
@@ -488,7 +498,6 @@ com spec própria:
    (#192).
 6. O mestre entre sessões: tabelas aleatórias (#188), XP e tesouro (#189,
    depois do inventário do grupo) e preparação e resumo de sessão (#187).
-7. Mesa de treino (#206), quando começarem a chegar pessoas sem convite.
 
 A retenção do feed (#198) espera volume real, mas precisa estar decidida
 antes de o resumo da #187 depender do feed antigo.
@@ -503,11 +512,6 @@ antes de o resumo da #187 depender do feed antigo.
   passo, sem virar motor de regras (#190); notas privadas do personagem
   (#191); inventário do grupo (#192). (Gastar espaço de magia ao conjurar
   entrou pela #110.)
-- **Mesa de treino:** uma campanha de demonstração, com ficha, monstro e
-  mapa prontos, para a pessoa rolar, atacar e mover um token sem afetar
-  nenhuma mesa real. Seria o passo seguinte do onboarding ("Treinar um
-  combate" nos primeiros passos). Pede seed por usuário, feed isolado e
-  limpeza; sem compromisso de entrega (#206).
 - **Campo de batalha (além da fase 4):** régua de distância no padrão 5e
   (#193); tamanho de criatura ocupando as casas certas (#194); ping e desenho
   temporário no mapa (#195); a área pré-selecionar os alvos do ataque com
