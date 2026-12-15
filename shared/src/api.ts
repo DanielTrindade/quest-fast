@@ -14,6 +14,7 @@ import type { ActiveCondition, COMBATANT_SOURCES, CombatReminder, ENCOUNTER_STAT
 import type { CombatEffect, CombatEffectInput, CombatEffectSummary } from './effects.ts';
 import type { SummonInitiativeMode, SummonLinkInput } from './summons.ts';
 import type { CoinDelta, InventoryItemFields, InventoryItemView, InventoryView } from './inventory.ts';
+import type { RewardDistributionSummary } from './rewards.ts';
 
 /**
  * Contract between server and client. Dates travel as ISO 8601; formatting
@@ -164,6 +165,8 @@ export type CharacterSheet = {
   alignment: string;
   level: number;
   experience: number;
+  /** Milestones awaiting a level-up; the owner consumes them by raising the level. */
+  pendingMilestones: number;
   size: Size;
   abilityScores: AbilityScores;
   hp: number;
@@ -289,6 +292,8 @@ export type CharacterSummary = {
   race: string;
   class: string;
   level: number;
+  experience: number;
+  pendingMilestones: number;
   ownerId: string;
   ownerName: string;
   avatarUrl: string | null;
@@ -440,7 +445,7 @@ export type AttackTarget = {
   hidden?: true;
 };
 
-export type SessionEvent = RollSessionEvent | CombatSessionEvent | SpellCastSessionEvent | CampaignArchiveSessionEvent | UnknownSessionEvent;
+export type SessionEvent = RollSessionEvent | CombatSessionEvent | SpellCastSessionEvent | CampaignArchiveSessionEvent | RewardDistributedSessionEvent | UnknownSessionEvent;
 
 /** The master archived or reopened the campaign; the whole table reads it. */
 export type CampaignArchivePayload = { kind: 'campaign.archived' | 'campaign.unarchived' };
@@ -448,6 +453,19 @@ export type CampaignArchivePayload = { kind: 'campaign.archived' | 'campaign.una
 export type CampaignArchiveSessionEvent = Omit<RollSessionEvent, 'type' | 'payload'> & {
   type: CampaignArchivePayload['kind'];
   payload: CampaignArchivePayload;
+};
+
+/** The master distributed XP or a milestone, coins and items; the whole table reads it. */
+export type RewardDistributedPayload = Omit<RewardDistributionSummary, 'requestId'> & { kind: 'reward.distributed' };
+
+export type RewardDistributedSessionEvent = Omit<RollSessionEvent, 'type' | 'payload'> & {
+  type: 'reward.distributed';
+  payload: RewardDistributedPayload;
+};
+
+export type RewardDistributionResponse = {
+  distribution: RewardDistributionSummary;
+  event: RewardDistributedSessionEvent;
 };
 
 /**
