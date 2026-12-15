@@ -1,3 +1,4 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { FirstStepId, OnboardingHint, OnboardingRole } from '@quest-fast/shared';
 import { FirstSteps } from '../components/FirstSteps';
@@ -5,6 +6,7 @@ import { OnboardingWelcome } from '../components/OnboardingWelcome';
 import { ScreenHint, type HintStop } from '../components/ScreenHint';
 import { useNotify } from '../hooks/use-notify';
 import { tourOpen, useOnboarding, useUpdateOnboarding, useWelcomeAsked } from '../hooks/useOnboarding';
+import { ApiError, api } from '../lib/api';
 import { useCampaignScreen } from './campaign/campaign-screen';
 
 /**
@@ -55,10 +57,24 @@ export function OnboardingTrail({ campaignId, masterOnly = false, here = NOTHING
   const { campaign, isMaster, archived } = useCampaignScreen(campaignId);
   const onboarding = useOnboarding();
   const update = useUpdateOnboarding();
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const notify = useNotify();
+  const startTraining = useMutation({
+    mutationFn: api.startTraining,
+    onSuccess: (status) => {
+      void queryClient.invalidateQueries({ queryKey: ['training'] });
+      if (status.campaignId) {
+        void navigate({ to: '/campaigns/$campaignId/table', params: { campaignId: status.campaignId } });
+      }
+    },
+    onError: (error) => {
+      notify({ variant: 'error', title: 'Não foi possível abrir a mesa de treino.', description: error instanceof ApiError ? error.message : undefined });
+    },
+  });
   const data = onboarding.data;
   // An archived campaign is read-only (#197): nothing to start from here.
-  const hidden = !campaign.isSuccess || archived || (masterOnly && !isMaster);
+  const hidden = !campaign.isSuccess || archived || campaign.data?.training === true || (masterOnly && !isMaster);
   if (hidden || !data || tourOpen(data) || data.onboarding.hintsSeen.includes('first-steps')) return null;
 
   const mastered = isMaster ? campaignId : data.masterCampaignId;
@@ -75,6 +91,7 @@ export function OnboardingTrail({ campaignId, masterOnly = false, here = NOTHING
     if (id === 'roll') return go('/campaigns/$campaignId/table', atTable);
     if (id === 'invite') return go('/campaigns/$campaignId/players', mastered);
     if (id === 'scene') return go('/campaigns/$campaignId/prep', mastered);
+    if (id === 'train') return startTraining.mutate();
   }
   return <FirstSteps steps={data.steps} onStart={start} here={here}
     onDismiss={() => update.mutate({ hintSeen: 'first-steps' })} className={className} />;

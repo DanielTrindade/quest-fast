@@ -11,6 +11,7 @@ import { CombatSection } from './CombatSection';
 import { SessionFeed } from './SessionFeed';
 import { TableActionPanel } from './TableActionPanel';
 import { TableMap } from './TableMap';
+import { TrainingPanel } from './TrainingPanel';
 
 const TABLE_STOPS: HintStop[] = [
   {
@@ -35,8 +36,8 @@ const TABLE_STOPS: HintStop[] = [
  * campaign that still plays gets the walk through its parts.
  */
 function TableHint({ campaignId }: { campaignId: string }) {
-  const { masterWrites } = useCampaignScreen(campaignId);
-  if (!masterWrites) return null;
+  const { masterWrites, campaign } = useCampaignScreen(campaignId);
+  if (!masterWrites || campaign.data?.training) return null;
   return <FirstVisitHint hint="table" title="Primeira vez na Mesa?" stops={TABLE_STOPS}
     intro="Em 30 segundos mostramos onde você conduz a sessão: o turno, o mapa e o grupo." />;
 }
@@ -60,6 +61,7 @@ export function CampaignTable({ campaignId }: { campaignId: string }) {
 
   return (
     <CampaignPage campaign={campaign} title="Mesa">
+      {campaign.data?.training && <TrainingPanel campaignId={campaignId} className="mb-6" />}
       {/* An attack's range, asked for in the Ações tab, is drawn on the map. */}
       <AttackRangeProvider campaignId={campaignId}>
       {/* The situational modifiers typed in the Ações tab go with every roll made at the Mesa. */}

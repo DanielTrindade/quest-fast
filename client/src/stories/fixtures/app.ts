@@ -473,7 +473,7 @@ function openScene(state: DataState, master: boolean, withMap: boolean): SceneVi
 }
 
 const SEEN_ONBOARDING: OnboardingResponse = {
-  onboarding: { role: 'master', tourCompletedAt: '2026-11-01T20:00:00.000Z', hintsSeen: ['table', 'prep', 'world', 'roll', 'first-steps'], inviteSharedAt: null },
+  onboarding: { role: 'master', tourCompletedAt: '2026-11-01T20:00:00.000Z', hintsSeen: ['table', 'prep', 'world', 'roll', 'first-steps'], inviteSharedAt: null, trainingCompletedAt: null },
   steps: [],
   playerCampaignId: null,
   masterCampaignId: CAMPAIGN_ID,
@@ -520,7 +520,7 @@ export function respond(state: DataState, role: Role, method: string, path: stri
   if (pathname === base) {
     const campaign = data.campaigns.find((item) => item.id === CAMPAIGN_ID);
     if (!campaign) return notFound;
-    return { status: 200, body: { id: campaign.id, name: campaign.name, description: campaign.description, role, ...(master ? { inviteCode: data.inviteCode } : {}) } };
+    return { status: 200, body: { id: campaign.id, name: campaign.name, description: campaign.description, role, archivedAt: null, training: false, ...(master ? { inviteCode: data.inviteCode } : {}) } };
   }
   if (pathname === `${base}/bans`) return master ? { status: 200, body: { bans: [] } } : notFound;
   if (pathname === `${base}/members`) return { status: 200, body: { members: data.members } };

@@ -183,27 +183,112 @@ function Invite({ campaignId, campaign }: { campaignId: string; campaign: Campai
 function PlayersActions({ campaignId }: { campaignId: string }) {
   const { campaign, isMaster, masterWrites } = useCampaignScreen(campaignId);
   if (!campaign.data) return null;
+  if (campaign.data.training) return null;
   if (!isMaster) return <LeaveCampaign campaignId={campaignId} />;
   return masterWrites ? <ArchiveCampaign campaignId={campaignId} campaignName={campaign.data.name} /> : null;
 }
 
-/** Who is at the table, the invite and, for the master, who was removed. */
-export function CampaignPlayers({ campaignId }: { campaignId: string }) {
+function MembersSection({ campaignId, isMaster, masterWrites, training }: {
+  campaignId: string;
+  isMaster: boolean;
+  masterWrites: boolean;
+  training: boolean;
+}) {
   const queryClient = useQueryClient();
   const notify = useNotify();
-  const { campaign, isMaster, masterWrites } = useCampaignScreen(campaignId);
-  // An archived campaign takes no one in: its invite would only answer 409.
-  const inviteCode = masterWrites ? campaign.data?.inviteCode ?? null : null;
   const members = useQuery({
     queryKey: ['members', campaignId],
     queryFn: () => api.members(campaignId),
   });
-
   const onRemoved = () => {
     notify({ variant: 'success', title: 'Jogador removido', description: 'A lista de membros foi atualizada.' });
     queryClient.invalidateQueries({ queryKey: ['members', campaignId] });
     queryClient.invalidateQueries({ queryKey: ['campaign', campaignId, 'bans'] });
   };
+  const showEmpty = members.isSuccess && members.data.members.length === 1 && masterWrites && !training;
+  return (
+    <section data-slot="campaign-admin" className="grid min-w-0 max-w-[760px] gap-4" aria-labelledby="members-title">
+      <div className={sectionHeading}>
+        <h2 id="members-title">
+          <Users size={20} aria-hidden="true" />
+          Membros
+        </h2>
+        <span>{members.isSuccess ? `${members.data.members.length} na mesa` : 'Carregando…'}</span>
+      </div>
+
+      <Surface className="py-0">
+        {members.isPending && (
+          <div className={stack} role="region" aria-label="Carregando membros" aria-busy="true">
+            {[0, 1, 2].map((row) => (
+              <div key={row} className={memberRow}>
+                <Skeleton shape="avatar" />
+                <div className={stack}>
+                  <Skeleton width="60%" />
+                  <Skeleton width="80%" />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {members.isError && (
+          <div className={stack}>
+            <p role="alert" className="text-body text-danger-text">
+              {errorMessage(members.error)}
+            </p>
+            <div>
+              <Button variant="secondary" onClick={() => members.refetch()}>
+                Tentar novamente
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {members.isSuccess && (
+          <ul className="m-0 grid list-none grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-3 p-0 @max-[480px]:block">
+            {members.data.members.map((member) => (
+              <li key={member.id} className={cn(memberRow, rosterRow)}>
+                <Avatar name={member.name} src={member.avatarUrl ?? undefined} />
+                <div className="grid min-w-0 flex-[1_1_120px] gap-1">
+                  <span data-slot="member-name" className="font-medium">{member.name}</span>
+                  <span className="text-small text-text-muted">Entrou em {formatDate(member.joinedAt)}</span>
+                </div>
+                <Badge role={member.role} />
+                {isMaster && member.role === 'player' && (
+                  <RemoveMember campaignId={campaignId} member={member} onRemoved={onRemoved} />
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {showEmpty && (
+          <EmptyState
+            title="Falta reunir a mesa"
+            icon={Users}
+            description="Compartilhe o link de convite para os jogadores entrarem."
+            action={null}
+          />
+        )}
+      </Surface>
+
+      {masterWrites && <BannedSection campaignId={campaignId} />}
+
+      <p className="text-small text-text-muted">
+        {isMaster
+          ? 'Você é o mestre desta campanha e gerencia quem participa.'
+          : 'O mestre gerencia os convites e os membros desta campanha.'}
+      </p>
+    </section>
+  );
+}
+
+/** Who is at the table, the invite and, for the master, who was removed. */
+export function CampaignPlayers({ campaignId }: { campaignId: string }) {
+  const { campaign, isMaster, masterWrites } = useCampaignScreen(campaignId);
+  const training = campaign.data?.training === true;
+  // An archived campaign takes no one in: its invite would only answer 409.
+  const inviteCode = masterWrites ? campaign.data?.inviteCode ?? null : null;
 
   return (
     <CampaignPage
@@ -211,86 +296,10 @@ export function CampaignPlayers({ campaignId }: { campaignId: string }) {
       title="Jogadores"
       actions={<PlayersActions campaignId={campaignId} />}
     >
-      {/* The master arrives here right after creating the campaign; the next step shows once the invite is out. */}
-      <OnboardingTrail campaignId={campaignId} masterOnly here={['invite']} className="mb-6" />
+      {!training && <OnboardingTrail campaignId={campaignId} masterOnly here={['invite']} className="mb-6" />}
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-6 @min-[1000px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         {campaign.data && inviteCode && <Invite campaignId={campaignId} campaign={{ ...campaign.data, inviteCode }} />}
-        <section data-slot="campaign-admin" className="grid min-w-0 max-w-[760px] gap-4" aria-labelledby="members-title">
-          <div className={sectionHeading}>
-            <h2 id="members-title">
-              <Users size={20} aria-hidden="true" />
-              Membros
-            </h2>
-            <span>{members.isSuccess ? `${members.data.members.length} na mesa` : 'Carregando…'}</span>
-          </div>
-
-          <Surface className="py-0">
-            {members.isPending && (
-              <div className={stack} role="region" aria-label="Carregando membros" aria-busy="true">
-                {[0, 1, 2].map((row) => (
-                  <div key={row} className={memberRow}>
-                    <Skeleton shape="avatar" />
-                    <div className={stack}>
-                      <Skeleton width="60%" />
-                      <Skeleton width="80%" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {members.isError && (
-              <div className={stack}>
-                <p role="alert" className="text-body text-danger-text">
-                  {errorMessage(members.error)}
-                </p>
-                <div>
-                  <Button variant="secondary" onClick={() => members.refetch()}>
-                    Tentar novamente
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {members.isSuccess && (
-              // The master's row has no action: shared columns keep the role badge
-              // in its own column instead of sliding into the button's slot.
-              <ul className="m-0 grid list-none grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-3 p-0 @max-[480px]:block">
-                {members.data.members.map((member) => (
-                  <li key={member.id} className={cn(memberRow, rosterRow)}>
-                    <Avatar name={member.name} src={member.avatarUrl ?? undefined} />
-                    <div className="grid min-w-0 flex-[1_1_120px] gap-1">
-                      <span data-slot="member-name" className="font-medium">{member.name}</span>
-                      <span className="text-small text-text-muted">Entrou em {formatDate(member.joinedAt)}</span>
-                    </div>
-                    {/* Role and Badge share the same vocabulary, so no mapping. */}
-                    <Badge role={member.role} />
-                    {isMaster && member.role === 'player' && (
-                      <RemoveMember campaignId={campaignId} member={member} onRemoved={onRemoved} />
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {members.isSuccess && members.data.members.length === 1 && masterWrites && (
-              <EmptyState
-                title="Falta reunir a mesa"
-                icon={Users}
-                description="Compartilhe o link de convite para os jogadores entrarem."
-                action={null}
-              />
-            )}
-          </Surface>
-
-          {masterWrites && <BannedSection campaignId={campaignId} />}
-
-          <p className="text-small text-text-muted">
-            {isMaster
-              ? 'Você é o mestre desta campanha e gerencia quem participa.'
-              : 'O mestre gerencia os convites e os membros desta campanha.'}
-          </p>
-        </section>
+        <MembersSection campaignId={campaignId} isMaster={isMaster} masterWrites={masterWrites} training={training} />
       </div>
     </CampaignPage>
   );

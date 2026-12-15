@@ -293,6 +293,29 @@ function PlayableOnly({ campaignId, children }: { campaignId: string; children: 
   return <p className="m-0 text-small text-text-muted">Mesa arquivada: aqui nada se rola nem se joga até o mestre reabrir.</p>;
 }
 
+function ownCharacterEnabled(isMaster: boolean, training: boolean) {
+  return !isMaster || training;
+}
+
+function RoleActions({ campaignId, currentUserId, isMaster, training, fight, player, ownCombatant }: {
+  campaignId: string;
+  currentUserId: string;
+  isMaster: boolean;
+  training: boolean;
+  fight: Fight;
+  player: OwnCharacter;
+  ownCombatant: CombatantView | null;
+}) {
+  const own = <PlayerPanel campaignId={campaignId} currentUserId={currentUserId} fight={fight} player={player} ownCombatant={ownCombatant} />;
+  if (!isMaster) return own;
+  return (
+    <>
+      {training && own}
+      <MasterPanel campaignId={campaignId} fight={fight} />
+    </>
+  );
+}
+
 export function TableActionPanel({ campaignId, isMaster, currentUserId, withFeed, stage, className }: {
   campaignId: string;
   isMaster: boolean;
@@ -307,7 +330,9 @@ export function TableActionPanel({ campaignId, isMaster, currentUserId, withFeed
   const tab = stage ? stage.tab : pageTab;
   const setTab = stage ? stage.onTabChange : setPageTab;
   const fight = useFight(campaignId);
-  const player = useOwnCharacter(campaignId, currentUserId, !isMaster);
+  const { campaign } = useCampaignScreen(campaignId);
+  const training = campaign.data?.training === true;
+  const player = useOwnCharacter(campaignId, currentUserId, ownCharacterEnabled(isMaster, training));
   const ownCombatant = ownCombatantOf(fight.encounter, player.own);
   // Only the panel in sight reads: the page's one sleeps under the full screen.
   const inSight = stage ? !stage.collapsed : !session.fullscreen;
@@ -339,9 +364,8 @@ export function TableActionPanel({ campaignId, isMaster, currentUserId, withFeed
         <PlayableOnly campaignId={campaignId}>
           <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
             <TableRollBonusBar />
-            {isMaster
-              ? <MasterPanel campaignId={campaignId} fight={fight} />
-              : <PlayerPanel campaignId={campaignId} currentUserId={currentUserId} fight={fight} player={player} ownCombatant={ownCombatant} />}
+            <RoleActions campaignId={campaignId} currentUserId={currentUserId} isMaster={isMaster}
+              training={training} fight={fight} player={player} ownCombatant={ownCombatant} />
           </div>
         </PlayableOnly>
       )}

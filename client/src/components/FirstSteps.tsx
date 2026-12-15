@@ -12,6 +12,7 @@ const FIRST_STEP_COPY: Record<FirstStepId, { title: string; hint: string; action
   'create-campaign': { title: 'Criar sua campanha', hint: 'Você vira o mestre e recebe o convite da mesa.', action: 'Criar campanha' },
   invite: { title: 'Enviar o convite', hint: 'Conta assim que você copia o link ou manda pelo WhatsApp.', action: 'Abrir o convite' },
   scene: { title: 'Preparar a primeira cena', hint: 'Envie o mapa no Preparo. Ninguém vê antes de você abrir.', action: 'Ir para o Preparo' },
+  train: { title: 'Treinar um combate', hint: 'Opcional. Uma mesa só sua para rolar, atacar, mover um token e conduzir o turno.', action: 'Treinar um combate' },
 };
 
 /** How long "Tudo pronto" stays before the line leaves by itself. */
@@ -55,7 +56,9 @@ function StepList({ id, open, steps, next, onDismiss }: {
               <span className="mt-0.5"><StepMark done={step.done} current={current} /></span>
               <span className="grid min-w-0">
                 <span className={cn('text-body', step.done ? 'text-text-muted' : current && 'font-medium')}>
-                  {item.title}<span className="sr-only">{step.done ? ' (feito)' : current ? ' (próximo)' : ''}</span>
+                  {item.title}
+                  {step.optional && <span className="text-small text-text-muted"> (opcional)</span>}
+                  <span className="sr-only">{step.done ? ' (feito)' : current ? ' (próximo)' : ''}</span>
                 </span>
                 {current && <span className="text-small text-text-secondary">{item.hint}</span>}
               </span>
@@ -92,21 +95,23 @@ function FinishedLine({ titleId, onDismiss }: { titleId: string; onDismiss?: () 
   );
 }
 
-function NextStepLine({ titleId, steps, next, onStart, onDismiss, here, defaultOpen }: {
-  titleId: string; steps: FirstStep[]; next: FirstStep; onStart?: (id: FirstStepId) => void;
+function NextStepLine({ titleId, steps, next, done, total, onStart, onDismiss, here, defaultOpen }: {
+  titleId: string; steps: FirstStep[]; next: FirstStep; done: number; total: number; onStart?: (id: FirstStepId) => void;
   onDismiss?: () => void; here: FirstStepId[]; defaultOpen: boolean;
 }) {
   const listId = useId();
   const [open, setOpen] = useState(defaultOpen);
-  const done = steps.filter((step) => step.done).length;
   const copy = FIRST_STEP_COPY[next.id];
   const explained = here.includes(next.id);
   return <>
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
-      <Progress done={done} total={steps.length} />
+      <Progress done={done} total={total} />
       <div className="grid min-w-0 flex-1 basis-48">
-        <h2 id={titleId} className="m-0 text-small font-normal text-text-muted">Primeiros passos, {done} de {steps.length}</h2>
-        <p className="m-0 font-display text-body font-semibold">{copy.title}</p>
+        <h2 id={titleId} className="m-0 text-small font-normal text-text-muted">Primeiros passos, {done} de {total}</h2>
+        <p className="m-0 flex flex-wrap items-center gap-2 font-display text-body font-semibold">
+          {copy.title}
+          {next.optional && <span className="rounded-control border border-border px-1.5 text-small font-normal text-text-secondary">Opcional</span>}
+        </p>
         {explained && <p className="m-0 text-small text-text-secondary">{copy.hint}</p>}
       </div>
       {onStart && copy.action && !explained && <Button size="sm" onClick={() => onStart(next.id)}>{copy.action}</Button>}
@@ -135,12 +140,16 @@ export function FirstSteps({ steps, onStart, onDismiss, here = NOTHING_HERE, def
   className?: string;
 }) {
   const titleId = useId();
-  const next = steps.find((step) => !step.done);
+  const required = steps.filter((step) => !step.optional);
+  const optional = steps.filter((step) => step.optional);
+  const done = required.filter((step) => step.done).length;
+  const next = required.find((step) => !step.done) ?? optional.find((step) => !step.done);
   return (
     <section aria-labelledby={titleId} data-slot="first-steps"
       className={cn('@container min-w-0 rounded-panel border border-border bg-card edge-raised', className)}>
       {next
-        ? <NextStepLine titleId={titleId} steps={steps} next={next} onStart={onStart} onDismiss={onDismiss} here={here} defaultOpen={defaultOpen} />
+        ? <NextStepLine titleId={titleId} steps={steps} next={next} done={done} total={required.length}
+            onStart={onStart} onDismiss={onDismiss} here={here} defaultOpen={defaultOpen} />
         : <FinishedLine titleId={titleId} onDismiss={onDismiss} />}
     </section>
   );

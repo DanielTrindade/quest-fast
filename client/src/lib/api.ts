@@ -50,6 +50,7 @@ import type {
   StatblockResponse,
   TokenInput,
   TokenPatch,
+  TrainingStatus,
   TurnEconomyRequest,
   TurnRequest,
   ActiveSceneRequest,
@@ -233,6 +234,9 @@ export const api = {
   onboarding: () => request<OnboardingResponse>('/api/me/onboarding'),
   updateOnboarding: (patch: OnboardingPatch) =>
     request<OnboardingResponse>('/api/me/onboarding', { method: 'PATCH', body: JSON.stringify(patch) }),
+  trainingStatus: () => request<TrainingStatus>('/api/me/training'),
+  startTraining: () => request<TrainingStatus>('/api/me/training', { method: 'POST' }),
+  deleteTraining: () => request<void>('/api/me/training', { method: 'DELETE' }),
 
   uploadAsset: (campaignId: string, file: File, crop?: AvatarCrop) => {
     const form = new FormData();
