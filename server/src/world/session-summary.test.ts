@@ -175,6 +175,12 @@ test('the period includes its two ends and the local session date follows the se
 
 test('the draft cuts the event list and the text at the limits and says so', async () => {
   const { master, draftUrl, roll, insertEvent } = await setup();
+  for (let index = 0; index < 2; index += 1) {
+    roll(new Date(PERIOD.from), {
+      rollKind: 'attack', attackerSource: 'monster', attackName: `Garras ${index}`, expression: '1d20+5', total: 18, redacted: true,
+    });
+  }
+  roll(new Date(PERIOD.from), { total: 999 }, { secret: true });
   for (let index = 0; index < 205; index += 1) {
     roll(new Date(Date.parse(PERIOD.from) + index * 1000), { total: index });
   }

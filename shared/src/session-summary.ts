@@ -346,8 +346,16 @@ function visibleForSummary(event: SessionEvent): boolean {
  * projected for a player. The text respects the world entry body limit and
  * says when events were left out by the count or the text limit.
  */
-export function buildSessionSummary({ events, from, to, timezone }: { events: readonly SessionEvent[]; from: string; to: string; timezone: string }): SessionSummaryDraft {
+export function buildSessionSummary({ events, from, to, timezone, totalEvents }: {
+  events: readonly SessionEvent[];
+  from: string;
+  to: string;
+  timezone: string;
+  /** Visible events in the period when the caller stopped reading the feed early. */
+  totalEvents?: number;
+}): SessionSummaryDraft {
   const visible = events.filter(visibleForSummary);
+  const totalVisible = Math.max(totalEvents ?? visible.length, visible.length);
   const localDate = localDateInTimeZone(from, timezone);
   const [year, month, day] = localDate.split('-');
   const displayDate = `${day}/${month}/${year}`;
@@ -359,7 +367,7 @@ export function buildSessionSummary({ events, from, to, timezone }: { events: re
     : `Sessão de ${formatDateTimeInTimeZone(from, timezone)} a ${formatDateTimeInTimeZone(to, timezone)} (fuso ${timezone}).`;
 
   const capped = visible.slice(0, SESSION_SUMMARY_LIMITS.maxEvents);
-  const droppedByLimit = visible.length - capped.length;
+  const droppedByLimit = totalVisible - capped.length;
   const lines = capped.map((event) => {
     const description = describeEvent(event);
     return `- ${formatTimeInTimeZone(event.createdAt, timezone)} — ${description.endsWith('.') ? description : `${description}.`}`;
@@ -374,7 +382,7 @@ export function buildSessionSummary({ events, from, to, timezone }: { events: re
       notices.push(`> **Corte:** ${droppedByText} ${droppedByText === 1 ? 'evento não coube' : 'eventos não couberam'} no limite de ${SESSION_SUMMARY_LIMITS.maxText.toLocaleString('pt-BR')} caracteres.`);
     }
     const parts = [intro, ...(notices.length > 0 ? [notices.join('\n')] : [])];
-    if (visible.length === 0) parts.push('Nenhum evento visível aconteceu no período.');
+    if (totalVisible === 0) parts.push('Nenhum evento visível aconteceu no período.');
     else if (count > 0) parts.push(lines.slice(0, count).join('\n'));
     return parts.join('\n\n');
   };
@@ -396,7 +404,7 @@ export function buildSessionSummary({ events, from, to, timezone }: { events: re
     title: `Resumo da sessão — ${displayDate}`,
     sessionDate: localDate,
     body,
-    totalEvents: visible.length,
+    totalEvents: totalVisible,
     includedEvents: included,
     truncated: droppedByLimit + droppedByText > 0,
     droppedByLimit,

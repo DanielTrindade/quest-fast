@@ -3,6 +3,7 @@ import { and, asc, count, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { assets, campaignMembers, sessionEvents, users, worldEntries, worldEntryViewers, type Db, type WorldEntryRow } from '@quest-fast/db';
 import {
+  SESSION_SUMMARY_LIMITS,
   WORLD_LIMITS,
   buildSessionSummary,
   compareWorldEntries,
@@ -77,6 +78,62 @@ function loadRecord(db: Db, store: AssetStore, campaignId: string, entryId: stri
   const [row] = loadRows(db, campaignId, entryId);
   if (!row) return null;
   return toRecord(store, row, viewersOf(db, [row.id]).get(row.id) ?? []);
+}
+
+function visibleSummaryEvents(db: Db, campaignId: string, period: { from: string; to: string }): { events: SessionEvent[]; totalEvents: number } {
+  const where = and(
+    eq(sessionEvents.campaignId, campaignId),
+    gte(sessionEvents.createdAt, new Date(period.from)),
+    lte(sessionEvents.createdAt, new Date(period.to)),
+    eq(sessionEvents.secret, false),
+  );
+  const batchSize = SESSION_SUMMARY_LIMITS.maxEvents + 1;
+  const events: SessionEvent[] = [];
+  let offset = 0;
+  let truncatedRead = false;
+  // Redacted events are dropped after reading, so a full batch may need another page.
+  while (!truncatedRead) {
+    const rows = db
+      .select({ event: sessionEvents, userName: users.name })
+      .from(sessionEvents)
+      .innerJoin(users, eq(users.id, sessionEvents.userId))
+      .where(where)
+      .orderBy(asc(sessionEvents.createdAt), asc(sql`${sessionEvents}.rowid`))
+      .limit(batchSize)
+      .offset(offset)
+      .all();
+    if (rows.length === 0) break;
+    offset += rows.length;
+    for (const { event, userName } of rows) {
+      const stored = {
+        id: event.id,
+        campaignId: event.campaignId,
+        userId: event.userId,
+        userName,
+        type: event.type,
+        secret: event.secret,
+        payload: event.payload,
+        createdAt: event.createdAt.toISOString(),
+      } as SessionEvent;
+      const redacted = redactEvent(stored, 'player');
+      if (!redacted) continue;
+      if (redacted.type === 'roll' && (redacted.payload as RollPayload).redacted) continue;
+      events.push(redacted);
+      if (events.length > SESSION_SUMMARY_LIMITS.maxEvents) {
+        truncatedRead = true;
+        break;
+      }
+    }
+    if (truncatedRead || rows.length < batchSize) break;
+  }
+  if (!truncatedRead) return { events, totalEvents: events.length };
+  // Redacted monster attacks never reach the text, so they are not part of the cut.
+  const total = db
+    .select({ total: count() })
+    .from(sessionEvents)
+    .where(and(where, sql`coalesce(json_extract(${sessionEvents.payload}, '$.redacted'), 0) = 0`))
+    .get()!.total;
+  return { events, totalEvents: Math.max(total, events.length) };
 }
 
 /**
@@ -172,38 +229,8 @@ export function worldRoutes() {
     if ('errors' in parsed) return c.json(invalid(parsed.errors), 422);
     const input = parsed.input;
 
-    const rows = db
-      .select({ event: sessionEvents, userName: users.name })
-      .from(sessionEvents)
-      .innerJoin(users, eq(users.id, sessionEvents.userId))
-      .where(
-        and(
-          eq(sessionEvents.campaignId, campaignId),
-          gte(sessionEvents.createdAt, new Date(input.from)),
-          lte(sessionEvents.createdAt, new Date(input.to)),
-        ),
-      )
-      .orderBy(asc(sessionEvents.createdAt), asc(sql`${sessionEvents}.rowid`))
-      .all();
-
-    const visible = rows.flatMap(({ event, userName }) => {
-      const stored = {
-        id: event.id,
-        campaignId: event.campaignId,
-        userId: event.userId,
-        userName,
-        type: event.type,
-        secret: event.secret,
-        payload: event.payload,
-        createdAt: event.createdAt.toISOString(),
-      } as SessionEvent;
-      const redacted = redactEvent(stored, 'player');
-      if (!redacted) return [];
-      if (redacted.type === 'roll' && (redacted.payload as RollPayload).redacted) return [];
-      return [redacted];
-    });
-
-    const summary = buildSessionSummary({ events: visible, ...input });
+    const { events: visible, totalEvents } = visibleSummaryEvents(db, campaignId, input);
+    const summary = buildSessionSummary({ events: visible, totalEvents, ...input });
     const id = randomUUID();
     const created = db.transaction((tx) => {
       const total = tx.select({ total: count() }).from(worldEntries).where(eq(worldEntries.campaignId, campaignId)).get()!.total;

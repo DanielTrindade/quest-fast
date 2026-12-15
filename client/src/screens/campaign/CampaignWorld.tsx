@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Compass } from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Navigate } from '@tanstack/react-router';
 import type { WorldEntryType, WorldEntryView, WorldListResponse } from '@quest-fast/shared';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
@@ -69,6 +70,45 @@ function initialWorldState({ initialType, initialEntryId, createJournal }: {
   };
 }
 
+function useWorldSearchState({ initialType, initialEntryId, createJournal }: {
+  initialType?: WorldEntryType;
+  initialEntryId?: string;
+  createJournal: boolean;
+}) {
+  const [initial] = useState(() => initialWorldState({ initialType, initialEntryId, createJournal }));
+  const [type, setType] = useState<WorldEntryType>(initial.type);
+  const [selectedId, setSelectedId] = useState<string | null>(initial.selectedId);
+  const [editing, setEditing] = useState<Editing>(initial.editing);
+  const [previousSearch, setPreviousSearch] = useState({ initialType, initialEntryId, createJournal });
+  if (previousSearch.initialType !== initialType || previousSearch.initialEntryId !== initialEntryId || previousSearch.createJournal !== createJournal) {
+    setPreviousSearch({ initialType, initialEntryId, createJournal });
+    if (initialType) setType(initialType);
+    if (createJournal) {
+      setType('journal');
+      setEditing({ entry: null, type: 'journal' });
+    }
+    if (initialEntryId) setSelectedId(initialEntryId);
+  }
+  return { type, setType, selectedId, setSelectedId, editing, setEditing };
+}
+
+function WorldSearchCleanup({ campaignId, initialType, initialEntryId, createJournal }: {
+  campaignId: string;
+  initialType?: WorldEntryType;
+  initialEntryId?: string;
+  createJournal: boolean;
+}) {
+  if (!createJournal && initialEntryId === undefined) return null;
+  return (
+    <Navigate
+      to="/campaigns/$campaignId/world"
+      params={{ campaignId }}
+      search={initialType ? { type: initialType } : {}}
+      replace
+    />
+  );
+}
+
 function EntryPanel({ campaignId, entryId, writable, viewerNames, onEdit, onDeleted }: {
   campaignId: string;
   entryId: string;
@@ -133,10 +173,7 @@ export function CampaignWorld({ campaignId, initialType, initialEntryId, createJ
 }) {
   const { campaign, isMaster, masterWrites } = useCampaignScreen(campaignId);
   const queryClient = useQueryClient();
-  const [initial] = useState(() => initialWorldState({ initialType, initialEntryId, createJournal }));
-  const [type, setType] = useState<WorldEntryType>(initial.type);
-  const [selectedId, setSelectedId] = useState<string | null>(initial.selectedId);
-  const [editing, setEditing] = useState<Editing>(initial.editing);
+  const { type, setType, selectedId, setSelectedId, editing, setEditing } = useWorldSearchState({ initialType, initialEntryId, createJournal });
   const listRef = useRef<HTMLElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   // On a phone the entry takes the list's place: the focus has to follow it
@@ -187,6 +224,7 @@ export function CampaignWorld({ campaignId, initialType, initialEntryId, createJ
 
   return (
     <CampaignPage campaign={campaign} title="Mundo">
+      <WorldSearchCleanup campaignId={campaignId} initialType={initialType} initialEntryId={initialEntryId} createJournal={createJournal} />
       <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
         <section ref={listRef} tabIndex={-1} aria-label="Entradas do mundo" data-hint="world-list" className={cn('min-w-0 rounded-panel', selectedId && 'max-lg:hidden')}>
           {entries.isPending ? (
