@@ -694,7 +694,11 @@ por isso o R2 entrega as imagens com cache permanente
 (`Cache-Control: immutable`). O prefixo reservado `training/` aponta para
 arquivos estáticos do próprio SPA (`client/public/training/...`): `urlFor`
 devolve `/<caminho>` em qualquer modo de armazenamento, e o upload nunca grava
-nesse prefixo.
+nesse prefixo. O mapa da mesa de treino, `client/public/training/table-map.jpg`,
+é gerado no repositório por `scripts/generate-training-map.mjs` (um SVG
+sintético rasterizado com `sharp`), sem imagens, fontes ou formas de terceiros;
+rodar o script reproduz o arquivo. Uploads numa campanha de treino respondem
+409, para não deixar arquivos órfãos na limpeza.
 
 O servidor não confia no tipo nem no nome que o navegador manda: abre a imagem
 com `sharp` e guarda a própria cópia (`server/src/assets/image.ts`). O
