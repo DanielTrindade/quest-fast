@@ -89,6 +89,10 @@ parameter properties. Os imports levam a extensão `.ts`.
   leitura e validação de item e de transferência e a conta de moedas por delta
   (`applyCoinDelta`, que recusa saldo insuficiente e estouro de 999.999 em vez
   de truncar).
+- `rewards.ts`: recompensas: os limiares de XP 5e por nível (`XP_THRESHOLDS`),
+  o aviso de próximo nível e de marco pendente sem subir o nível sozinho, o
+  ganho de XP com teto 355.000, o consumo do marco quando o dono sobe o nível
+  e a divisão de moedas por denominação com sobra explícita.
 - `invite.ts`, `role.ts`: código de convite e papéis (`master`, `player`).
 - `invite-link.ts`: caminho e textos do convite (`invitePath`,
   `invitePreviewText`), link do WhatsApp, destino de retorno do login
@@ -113,6 +117,10 @@ Tudo aqui é função pura, com teste unitário ao lado (`*.test.ts`, rodando no
   é o item na ficha daquele personagem (a FK usa `ON DELETE SET NULL`, então
   excluir o personagem devolve os itens ao baú). As moedas do baú ficam em
   `campaigns.coins`, nas mesmas cinco denominações da ficha.
+  `characters.pending_milestones` guarda os marcos ainda não convertidos em
+  nível; `reward_distributions` registra cada distribuição pelo UUID do pedido
+  (índice único `(campaign_id, request_id)`), com o hash do corpo e a resposta
+  para o reenvio idempotente.
 - **Personagem ativo:** `characters.active` marca o personagem que o jogador
   leva à mesa de uma campanha. O índice único parcial
   `characters_one_active_idx` (`campaign_id`, `owner_id` onde `active = 1`)
@@ -150,6 +158,7 @@ src/
   feed/           leitura paginada do feed
   chat/           chat da mesa: mensagens, menções, retenção e limite de frequência
   inventory/      inventário do grupo: baú, itens nas fichas e transferências atômicas
+  rewards/        recompensas: XP ou marco, tesouro novo e evento na mesma transação
   assets/         upload e normalização de imagens (store em disco, no R2 ou em memória)
   events/         EventHub, persistência e redação do feed, WebSocket
   validation.ts   parsers de entrada compartilhados (InputError, ataques)
@@ -176,6 +185,7 @@ montado em `app.ts`:
 | `/api/campaigns/:campaignId/encounters` | `combat/` |
 | `/api/campaigns/:campaignId/scenes` | `scenes/` |
 | `/api/campaigns/:campaignId/inventory` | `inventory/` |
+| `/api/campaigns/:campaignId/rewards` | `rewards/` |
 | `/api/campaigns/:campaignId/ws` | `events/ws.ts` (upgrade) |
 
 As dependências chegam por injeção (`createApp(deps)`), não por import de
@@ -323,6 +333,11 @@ digitado de uma vez.
   abandonado não move token numa campanha arquivada.
 - Regras finas (dono da ficha edita, mestre exclui, etc.) ficam na rota, com
   teste de integração no formato "jogador não consegue X".
+- **Exceção de crédito do mestre:** o `PATCH` da ficha e as transferências do
+  inventário continuam só do dono, mas a rota `POST …/rewards` é só do mestre
+  e credita a ficha de qualquer personagem da campanha: XP, marco pendente,
+  moedas e itens novos. É só acréscimo de recompensa, nunca edição nem retirada
+  do que já está na ficha.
 - `GET /api/me/characters` filtra pelo usuário da sessão e só lista fichas das
   campanhas de que ele ainda é membro: ler uma ficha exige filiação, mesmo
   para o dono, então quem sai de uma campanha deixa de ver as fichas dela.
@@ -362,6 +377,35 @@ formulário aberto antes de uma transferência não restaura o saldo antigo nem
 apaga a transferência ao editar as moedas. Toda escrita
 publica `inventory.changed` sem conteúdo para a sala, e a tela da campanha e a
 aba Inventário da ficha pedem o inventário de novo.
+
+### Recompensas (XP ou marcos e tesouro)
+
+O mestre distribui XP ou um marco e tesouro novo numa ação só (#189), com
+prévia no cliente e confirmação em `POST /api/campaigns/:id/rewards`. O
+tesouro é novo, não sai do baú: o mestre informa o total de moedas por
+denominação e itens com nome, quantidade, nota e destinatário. As moedas são
+divididas em partes iguais por denominação, sem câmbio, e a sobra vai para o
+baú do grupo; os itens são criados em `group_items` na ficha do destinatário.
+A rota é só do mestre e pode creditar fichas de outros jogadores (a exceção de
+crédito descrita em Autorização); todos os destinatários são da campanha, e
+personagem de outra campanha responde 404.
+
+O XP soma ao valor da ficha e tem o teto de 355.000; o marco incrementa
+`characters.pending_milestones` sem virar XP. O nível nunca muda sozinho: o
+app só avisa quando o XP alcança o limiar 5e do próximo nível ou quando há
+marco pendente. O dono consome o marco ao subir o nível na edição da ficha, e
+o formulário da ficha omite `experience` do `PATCH` quando o campo não mudou,
+para um formulário aberto antes de uma distribuição não restaurar o XP antigo.
+
+Tudo acontece numa transação SQLite: fichas, moedas do baú, itens, evento
+`reward.distributed` no feed (visível à mesa) e o registro em
+`reward_distributions`. O cliente gera um UUID por pedido; repetir o mesmo
+pedido devolve a resposta gravada sem aplicar nada de novo, e o mesmo UUID com
+outro corpo responde 409. Qualquer recusa no meio (XP estourando o teto,
+moedas passando de 999.999, limite de 500 itens) desfaz a distribuição
+inteira, inclusive o registro de idempotência. A mesa arquivada recusa com o
+409 de sempre, e um evento no feed e `characters.changed`/`inventory.changed`
+avisam a sala.
 
 ### Onboarding
 
@@ -829,6 +873,7 @@ O raciocínio completo, com alternativas descartadas, está em
 | Onboarding no servidor, com progresso derivado dos dados | O tour não volta em outro aparelho, e os primeiros passos não podem ficar marcados sem a coisa feita (nem desmarcados depois de feita) | [Onboarding](#onboarding) |
 | Onboarding pela ação, sem tour de telas nem vídeos | Ensina no lugar onde se usa e com a ação de verdade; não envelhece a cada mudança de tela, como uma gravação envelheceria | [Onboarding](#onboarding) |
 | Inventário do grupo em `group_items` (baú = `character_id` nulo) e `campaigns.coins`, com transferências atômicas por dono da ficha | Uma tabela só serve baú e fichas, o `equipment` em texto livre fica intacto, excluir o personagem devolve os itens ao baú e a #189 reusa itens e moedas; moedas por delta evitam sobrescrita entre membros | [Inventário do grupo](#inventário-do-grupo) |
+| Recompensas em `reward_distributions`, com UUID do cliente e crédito só do mestre | O mestre credita XP, marco, moedas e itens novos sem ganhar edição da ficha; a divisão por denominação manda a sobra ao baú, o nível não sobe sozinho e o índice `(campaign_id, request_id)` protege contra reenvio | [Recompensas (XP ou marcos e tesouro)](#recompensas-xp-ou-marcos-e-tesouro) |
 | Mapas normalizados no servidor com `sharp` (mozjpeg, 4096 px) | Mapas da mesa caem para ~40 % sem perda visível; o servidor abre o arquivo em vez de confiar no tipo informado | [spike do VTT](history/2026-11-12-vtt-spike.md) |
 
 Decisão nova que mude um desses pontos, ou um dos princípios acima, deve ser

@@ -482,6 +482,20 @@ limites de nome, nota, quantidade e de 500 itens por campanha são recusados
 em vez de truncados, e toda mudança chega à sala por `inventory.changed`, sem
 conteúdo. A #189 reutiliza os itens e as moedas.
 
+### Recompensas (XP ou marcos e tesouro)
+
+Distribuição de XP ou marcos e de tesouro pelo mestre (#189), no Preparo, com
+prévia antes de confirmar. O mestre escolhe personagens e dá XP (soma ao valor
+da ficha, teto 355.000) ou um marco (contador de evolução pendente, consumido
+quando o dono sobe o nível; o nível nunca muda sozinho), além de repartir
+moedas de tesouro novo por denominação, sem câmbio, com a sobra explícita indo
+para o baú, e atribuir itens novos a destinatários. A rota é só do mestre e
+credita fichas de outros jogadores sem dar edição a elas. Fichas, baú, itens e
+evento `reward.distributed` do feed ficam numa transação, com idempotência por
+UUID do cliente e `(campaign_id, request_id)` único. As fichas mostram o aviso
+de XP suficiente para o próximo nível ou de marco pendente, e o feed ganhou o
+cartão de recompensas.
+
 ### Fechamento do MVP
 
 - Validação de formulários e tratamento de erros de ponta a ponta.
@@ -508,8 +522,8 @@ com spec própria:
    áreas ancoradas já o consideram; falta a distância entre as casas mais
    próximas e a área pegando a borda do token.
 5. Jogadores: notas privadas (#191) e descanso (#190).
-6. O mestre entre sessões: tabelas aleatórias (#188), XP e tesouro (#189) e
-   preparação e resumo de sessão (#187).
+6. O mestre entre sessões: tabelas aleatórias (#188) e preparação e resumo de
+   sessão (#187).
 7. Mesa de treino (#206), quando começarem a chegar pessoas sem convite.
 
 A retenção do feed (#198) espera volume real, mas precisa estar decidida
@@ -518,9 +532,10 @@ antes de o resumo da #187 depender do feed antigo.
 - **Mestre:** painel do grupo (CA, PV, percepção passiva, condições e
   inspiração de todos) (#185); preparação e resumo de sessão (próxima data,
   notas, resumo a partir do feed) (#187); tabelas aleatórias da campanha
-  roladas no feed (#188); distribuição de XP ou marcos e de tesouro (#189).
-  (Handouts revelados a todos ou a alguns jogadores entraram com a fase 3:
-  uma entrada do Mundo revelada a alguns jogadores; a #186 foi fechada.)
+  roladas no feed (#188). (Handouts revelados a todos ou a alguns jogadores
+  entraram com a fase 3: uma entrada do Mundo revelada a alguns jogadores; a
+  #186 foi fechada; a distribuição de XP ou marcos e de tesouro entrou com a
+  #189.)
 - **Jogadores:** descanso curto e longo assistido, com confirmação a cada
   passo, sem virar motor de regras (#190); notas privadas do personagem
   (#191). (Gastar espaço de magia ao conjurar entrou pela #110; o inventário
