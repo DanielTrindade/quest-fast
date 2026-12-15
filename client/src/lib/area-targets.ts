@@ -10,6 +10,14 @@ export type AreaTargetReference = {
 
 export type AreaTargetScene = Pick<SceneView, 'id' | 'grid' | 'mapWidth' | 'mapHeight' | 'tokens' | 'areas'>;
 
+export type AreaTargetApplication = {
+  templateName: string;
+  /** Visible combatants the area hit, before the cap. */
+  total: number;
+  /** How many were preselected. */
+  selected: number;
+};
+
 export type AreaTemplateChoice = {
   id: string;
   kind: 'reference' | 'persistent';

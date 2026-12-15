@@ -1,14 +1,14 @@
-import { useContext, useId, useMemo, useState } from 'react';
+import { useContext, useId, useState } from 'react';
 import { EyeSlash } from '@phosphor-icons/react';
 import { attackSpend, spendTurn, type Attack, type AttackCost, type RollMode, type TurnView } from '@quest-fast/shared';
 import { useRangeToggle } from '../hooks/useRangeToggle';
-import { AreaTargetContext } from '../lib/area-target-context';
-import { applyAreaTemplate, areaTemplateChoices, attackerKey } from '../lib/area-targets';
+import { AreaTargetContext, type AreaTargetChannel } from '../lib/area-target-context';
+import { applyAreaTemplate, areaTemplateChoices, attackerKey, type AreaTargetApplication, type AreaTargetReference, type AreaTargetScene } from '../lib/area-targets';
 import type { RangeOwner } from '../lib/attack-range-context';
 import { contentKeys } from '../lib/content-keys';
 import { AttackCard } from './AttackCard';
 import { RollModeControl } from './RollModeControl';
-import { TargetPicker, type TargetAreaApplied, type TargetOption } from './TargetPicker';
+import { TargetPicker, type TargetAreaControl, type TargetOption } from './TargetPicker';
 import { checkLabel } from './ui/segmented';
 
 export type AttackOptions = { targetIds: string[]; mode: RollMode; secret: boolean };
@@ -27,6 +27,34 @@ function turnRefusal(turn: TurnView | null, cost: AttackCost, ownTurn: boolean):
   if (!turn) return null;
   const spent = spendTurn(turn, attackSpend(cost, ownTurn), turn.attacksPerAction);
   return spent.ok ? null : spent.error;
+}
+
+function areaControlFor({ attacks, channel, owner, scene, reference, targets, applied }: {
+  attacks: Attack[];
+  channel: AreaTargetChannel | null;
+  owner: RangeOwner | null;
+  scene: AreaTargetScene | null;
+  reference: AreaTargetReference | null;
+  targets: TargetOption[];
+  applied: AreaTargetApplication | null;
+}): TargetAreaControl | undefined {
+  if (!channel || !owner || !scene || !attacks.some((attack) => attack.kind === 'save')) return undefined;
+  const choices = areaTemplateChoices(scene, reference);
+  return {
+    choices: choices.map(({ id, label }) => ({ id, label })),
+    gridEnabled: scene.grid.enabled,
+    applied,
+    onApply: (choiceId) => {
+      const choice = choices.find((candidate) => candidate.id === choiceId);
+      if (!choice) return;
+      const result = applyAreaTemplate(choice, scene, targets, owner);
+      channel.applyArea(attackerKey(owner), result.targetIds, {
+        templateName: choice.name,
+        total: result.total,
+        selected: result.targetIds.length,
+      });
+    },
+  };
 }
 
 /**
@@ -57,33 +85,19 @@ export function CombatantAttacks({ name, owner = null, attacks, targets, turn = 
   const id = useId();
   const channel = useContext(AreaTargetContext);
   const ownerKey = owner ? attackerKey(owner) : null;
-  const sharedTargets = channel && ownerKey ? channel.selections[ownerKey] : undefined;
+  const shared = channel && ownerKey ? channel.selections[ownerKey] : undefined;
   const [localTargetIds, setLocalTargetIds] = useState<string[]>([]);
-  const targetIds = channel && ownerKey ? sharedTargets ?? [] : localTargetIds;
+  const targetIds = channel && ownerKey ? shared?.targetIds ?? [] : localTargetIds;
   const setTargetIds = (next: string[]) => {
     if (channel && ownerKey) channel.setSelection(ownerKey, next);
     else setLocalTargetIds(next);
   };
   const [mode, setMode] = useState<RollMode>('normal');
   const [secret, setSecret] = useState(defaultSecret);
-  const [appliedArea, setAppliedArea] = useState<TargetAreaApplied | null>(null);
   const ranges = useRangeToggle(owner);
   const scene = channel?.scene ?? null;
   const reference = channel?.reference ?? null;
-  const choices = useMemo(() => scene ? areaTemplateChoices(scene, reference) : [], [scene, reference]);
-  const canApplyArea = channel !== null && owner !== null && scene !== null && attacks.some((attack) => attack.kind === 'save');
-  const area = canApplyArea ? {
-    choices: choices.map((choice) => ({ id: choice.id, label: choice.label })),
-    gridEnabled: scene.grid.enabled,
-    applied: appliedArea,
-    onApply: (choiceId: string) => {
-      const choice = choices.find((candidate) => candidate.id === choiceId);
-      if (!choice) return;
-      const result = applyAreaTemplate(choice, scene, targets, owner);
-      setTargetIds(result.targetIds);
-      setAppliedArea({ templateName: choice.name, total: result.total, selected: result.targetIds.length });
-    },
-  } : undefined;
+  const area = areaControlFor({ attacks, channel, owner, scene, reference, targets, applied: shared?.applied ?? null });
 
   if (attacks.length === 0) {
     return <p className="m-0 text-small text-text-secondary">Sem ataques cadastrados: use os dados livres.</p>;

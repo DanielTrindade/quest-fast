@@ -1,6 +1,11 @@
 import { createContext } from 'react';
 import type { AreaGeometry } from '@quest-fast/shared';
-import type { AreaTargetReference, AreaTargetScene } from './area-targets';
+import type { AreaTargetApplication, AreaTargetReference, AreaTargetScene } from './area-targets';
+
+export type AreaTargetSelection = {
+  targetIds: string[];
+  applied: AreaTargetApplication | null;
+};
 
 /**
  * What the Mesa shares between the map's templates and the attacks in the
@@ -14,9 +19,10 @@ export type AreaTargetChannel = {
   rememberReference: (sceneId: string, geometry: AreaGeometry) => void;
   /** The open scene as this viewer received it, or null without a map. */
   scene: AreaTargetScene | null;
-  /** Chosen target ids by attacker key; a manual edit stays until a new explicit apply. */
-  selections: Readonly<Record<string, string[]>>;
+  /** Chosen target ids and the last area notice by attacker key; a manual edit stays and clears the notice. */
+  selections: Readonly<Record<string, AreaTargetSelection>>;
   setSelection: (key: string, targetIds: string[]) => void;
+  applyArea: (key: string, targetIds: string[], applied: AreaTargetApplication) => void;
 };
 
 export const AreaTargetContext = createContext<AreaTargetChannel | null>(null);

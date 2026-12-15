@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { GridSettings, TokenView } from '@quest-fast/shared';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { CombatantAttacks } from '../components/CombatantAttacks';
-import { AreaTargetContext, type AreaTargetChannel } from '../lib/area-target-context';
+import { AreaTargetContext, type AreaTargetChannel, type AreaTargetSelection } from '../lib/area-target-context';
 import type { AreaTargetReference, AreaTargetScene } from '../lib/area-targets';
 import { AttackRangeContext, sameOwner, type ShownAttackRange } from '../lib/attack-range-context';
 import { masterCombatants, playerCombatants } from './fixtures/encounters';
@@ -110,13 +110,14 @@ const areaReference: AreaTargetReference = {
 };
 
 function WithAreaTargets({ children }: { children: ReactNode }) {
-  const [selections, setSelections] = useState<Readonly<Record<string, string[]>>>({});
+  const [selections, setSelections] = useState<Readonly<Record<string, AreaTargetSelection>>>({});
   const channel = useMemo<AreaTargetChannel>(() => ({
     reference: areaReference,
     rememberReference: () => {},
     scene: areaScene,
     selections,
-    setSelection: (key, targetIds) => setSelections((current) => ({ ...current, [key]: targetIds })),
+    setSelection: (key, targetIds) => setSelections((current) => ({ ...current, [key]: { targetIds, applied: null } })),
+    applyArea: (key, targetIds, applied) => setSelections((current) => ({ ...current, [key]: { targetIds, applied } })),
   }), [selections]);
   return <AreaTargetContext value={channel}>{children}</AreaTargetContext>;
 }
@@ -205,9 +206,10 @@ export const VariosAlvos: Story = {
 
 /**
  * A save attack with a reference and a persistent area: neither changes the
- * ticks until applied; applying replaces the selection, and a manual edit
- * stays until the next explicit apply. The attacker and the defeated goblin
- * are left out; an ally is included when the area reaches it.
+ * ticks until applied; applying replaces the selection and its notice, and a
+ * manual edit stays until the next explicit apply and clears the notice. The
+ * attacker and the defeated goblin are left out; an ally is included when the
+ * area reaches it.
  */
 export const AreaPreSelecionaAlvos: Story = {
   name: 'Área pré-seleciona alvos',
@@ -247,8 +249,10 @@ export const AreaPreSelecionaAlvos: Story = {
 
     await userEvent.click(g1);
     await expect(g1).not.toBeChecked();
+    await expect(targets.queryByText('"Referência recente (Cubo de 4,5 m)" pré-selecionou 2 alvos.')).toBeNull();
     await userEvent.click(targets.getByRole('button', { name: 'Aplicar área aos alvos' }));
     await expect(g1).toBeChecked();
+    await expect(targets.getByText('"Referência recente (Cubo de 4,5 m)" pré-selecionou 2 alvos.')).toBeVisible();
     await expect(args.onAttack).not.toHaveBeenCalled();
     await userEvent.click(panel.getByRole('button', { name: 'Rolar dano de Sopro de fogo' }));
     await expect(args.onAttack).toHaveBeenCalledWith(1, { targetIds: ['g1', 'g2'], mode: 'normal', secret: false });

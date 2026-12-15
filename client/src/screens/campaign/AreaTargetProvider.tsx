@@ -1,15 +1,19 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { AreaGeometry } from '@quest-fast/shared';
-import { AreaTargetContext, type AreaTargetChannel } from '../../lib/area-target-context';
-import type { AreaTargetReference, AreaTargetScene } from '../../lib/area-targets';
+import { AreaTargetContext, type AreaTargetChannel, type AreaTargetSelection } from '../../lib/area-target-context';
+import type { AreaTargetApplication, AreaTargetReference, AreaTargetScene } from '../../lib/area-targets';
 import { activeSceneQuery } from '../../lib/scene-cache';
+
+function sameIds(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((id, index) => id === b[index]);
+}
 
 /**
  * The Mesa's one area-to-targets channel: the map keeps the last reference
  * template it drew, and the Ações tab applies the reference or a persistent
- * area to the selected attacker's targets. Selection lives here so every
- * panel showing the same attacker sees the same ticks.
+ * area to the selected attacker's targets. Selection and the area notice live
+ * here so every panel showing the same attacker sees the same state.
  */
 export function AreaTargetProvider({ campaignId, children }: { campaignId: string; children: ReactNode }) {
   const active = useQuery(activeSceneQuery(campaignId));
@@ -23,16 +27,19 @@ export function AreaTargetProvider({ campaignId, children }: { campaignId: strin
     areas: scene.areas,
   }, [scene]);
   const [reference, setReference] = useState<AreaTargetReference | null>(null);
-  const [selections, setSelections] = useState<Readonly<Record<string, string[]>>>({});
+  const [selections, setSelections] = useState<Readonly<Record<string, AreaTargetSelection>>>({});
   const rememberReference = useCallback((sceneId: string, geometry: AreaGeometry) => {
     setReference({ sceneId, geometry });
   }, []);
   const setSelection = useCallback((key: string, targetIds: string[]) => {
     setSelections((current) => {
       const known = current[key];
-      if (known && known.length === targetIds.length && known.every((id, index) => id === targetIds[index])) return current;
-      return { ...current, [key]: targetIds };
+      if (known && known.applied === null && sameIds(known.targetIds, targetIds)) return current;
+      return { ...current, [key]: { targetIds, applied: null } };
     });
+  }, []);
+  const applyArea = useCallback((key: string, targetIds: string[], applied: AreaTargetApplication) => {
+    setSelections((current) => ({ ...current, [key]: { targetIds, applied } }));
   }, []);
   const channel = useMemo<AreaTargetChannel>(() => ({
     reference,
@@ -40,6 +47,7 @@ export function AreaTargetProvider({ campaignId, children }: { campaignId: strin
     scene: sceneView,
     selections,
     setSelection,
-  }), [reference, rememberReference, sceneView, selections, setSelection]);
+    applyArea,
+  }), [reference, rememberReference, sceneView, selections, setSelection, applyArea]);
   return <AreaTargetContext value={channel}>{children}</AreaTargetContext>;
 }

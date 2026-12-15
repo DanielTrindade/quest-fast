@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { COMBAT_LIMITS, type CombatantView } from '@quest-fast/shared';
+import type { AreaTargetApplication } from '../lib/area-targets';
 import { HEALTH_BAND_LABELS } from '../lib/combat-labels';
 import { cn } from '../lib/utils';
 import { Button } from './Button';
@@ -10,19 +11,11 @@ export type TargetOption = Pick<CombatantView, 'id' | 'characterId' | 'name' | '
 
 export type TargetAreaChoice = { id: string; label: string };
 
-export type TargetAreaApplied = {
-  templateName: string;
-  /** Visible combatants the area hit, before the cap. */
-  total: number;
-  /** How many were preselected. */
-  selected: number;
-};
-
 export type TargetAreaControl = {
   choices: readonly TargetAreaChoice[];
   /** False on a map without a grid: the selection stays manual. */
   gridEnabled: boolean;
-  applied: TargetAreaApplied | null;
+  applied: AreaTargetApplication | null;
   onApply: (choiceId: string) => void;
 };
 
@@ -32,7 +25,7 @@ function stateLabel(target: TargetOption): string {
   return target.hpCurrent !== null && target.hpMax !== null ? `${target.hpCurrent}/${target.hpMax} PV` : HEALTH_BAND_LABELS[target.healthBand];
 }
 
-function areaNotice({ templateName, total, selected }: TargetAreaApplied): { text: string; warning: boolean } {
+function areaNotice({ templateName, total, selected }: AreaTargetApplication): { text: string; warning: boolean } {
   const limit = COMBAT_LIMITS.attackTargets;
   const name = `"${templateName}"`;
   if (total === 0) return { text: `${name} não atinge nenhum combatente visível.`, warning: false };
