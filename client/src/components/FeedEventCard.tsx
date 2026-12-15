@@ -1,8 +1,10 @@
-import { Archive, ArrowCounterClockwise, DiceFive, EyeSlash, FirstAidKit, FlagCheckered, Ghost, Heartbeat, HeartBreak, Hourglass, Info, Lightning, MagicWand, Skull, Sparkle, Sword } from '@phosphor-icons/react';
-import { COMBAT_EVENT_TYPES, type CampaignArchiveSessionEvent, type CombatSessionEvent, type RollPayload, type RollSessionEvent, type SessionEvent, type SpellCastSessionEvent, type UnknownSessionEvent } from '@quest-fast/shared';
+import { Archive, ArrowCounterClockwise, DiceFive, EyeSlash, FirstAidKit, FlagCheckered, Ghost, Gift, Heartbeat, HeartBreak, Hourglass, Info, Lightning, MagicWand, Skull, Sparkle, Sword } from '@phosphor-icons/react';
+import { COMBAT_EVENT_TYPES, type CampaignArchiveSessionEvent, type CombatSessionEvent, type RewardDistributedSessionEvent, type RollPayload, type RollSessionEvent, type SessionEvent, type SpellCastSessionEvent, type UnknownSessionEvent } from '@quest-fast/shared';
 import { ABILITY_LABELS, SKILL_LABELS } from '../lib/5e';
+import { contentKeys } from '../lib/content-keys';
 import { attackHeadline, attackOutcome, canRollDamage, damageText, saveTargets, showsAttackRoll, targetOutcome } from '../lib/attack-feed';
 import { combatEventText, type FightPayload } from '../lib/combat-feed';
+import { rewardEventLines } from '../lib/reward-feed';
 import { spellCastText } from '../lib/spell-feed';
 import { formatEventTime } from '../lib/format';
 import { Button } from './Button';
@@ -211,8 +213,29 @@ function CampaignArchiveEventCard({ event }: { event: CampaignArchiveSessionEven
   );
 }
 
+function RewardEventCard({ event }: { event: RewardDistributedSessionEvent }) {
+  const lines = rewardEventLines(event.payload, event.userName);
+  return (
+    <>
+      <FeedMeta event={event} />
+      <div className="grid gap-1">
+        {contentKeys(lines).map(({ item: line, key }, position) => (
+          <p key={key} className={combat}>
+            {position === 0 && <Gift size={16} aria-hidden="true" />}
+            <span>{line}</span>
+          </p>
+        ))}
+      </div>
+    </>
+  );
+}
+
 function isCampaignArchiveSessionEvent(event: SessionEvent): event is CampaignArchiveSessionEvent {
   return event.type === 'campaign.archived' || event.type === 'campaign.unarchived';
+}
+
+function isRewardSessionEvent(event: SessionEvent): event is RewardDistributedSessionEvent {
+  return event.type === 'reward.distributed';
 }
 
 function isSpellCastSessionEvent(event: SessionEvent): event is SpellCastSessionEvent {
@@ -240,16 +263,17 @@ type DamageActions = {
  * `firstRoll` marks the account's first roll at a table, once: the moment the
  * product clicks, so it gets a quiet line of its own and nothing louder.
  */
+function eventContent(event: SessionEvent, actions: DamageActions) {
+  if (isRollSessionEvent(event)) return <RollEventCard event={event} {...actions} />;
+  if (isCombatSessionEvent(event)) return <CombatEventCard event={event} />;
+  if (isSpellCastSessionEvent(event)) return <SpellCastEventCard event={event} />;
+  if (isCampaignArchiveSessionEvent(event)) return <CampaignArchiveEventCard event={event} />;
+  if (isRewardSessionEvent(event)) return <RewardEventCard event={event} />;
+  return <UnknownEventCard event={event as UnknownSessionEvent} />;
+}
+
 export function FeedEventCard({ event, firstRoll = false, ...actions }: { event: SessionEvent; firstRoll?: boolean } & DamageActions) {
-  const content = isRollSessionEvent(event)
-    ? <RollEventCard event={event} {...actions} />
-    : isCombatSessionEvent(event)
-      ? <CombatEventCard event={event} />
-      : isSpellCastSessionEvent(event)
-        ? <SpellCastEventCard event={event} />
-        : isCampaignArchiveSessionEvent(event)
-          ? <CampaignArchiveEventCard event={event} />
-          : <UnknownEventCard event={event as UnknownSessionEvent} />;
+  const content = eventContent(event, actions);
   if (firstRoll) {
     return (
       <div data-slot="first-roll" className="grid gap-1 rounded-control border border-success px-3 py-2 transition-[opacity,translate] duration-(--duration-settle) ease-settle starting:translate-y-1 starting:opacity-0">

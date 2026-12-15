@@ -21,6 +21,7 @@ export const hazinDan: CharacterSheet = {
   alignment: 'Caótico e Neutro',
   level: 4,
   experience: 1500,
+  pendingMilestones: 0,
   size: 'medium',
   abilityScores: { strength: 20, dexterity: 14, constitution: 19, intelligence: 9, wisdom: 12, charisma: 10 },
   hp: 55,

@@ -9,6 +9,8 @@ const base: CharacterSummary = {
   race: 'Humano',
   class: 'Bárbaro',
   level: 4,
+  experience: 2700,
+  pendingMilestones: 0,
   ownerId: 'daniel',
   ownerName: 'Daniel',
   avatarUrl: '/portraits/elara-example.png',

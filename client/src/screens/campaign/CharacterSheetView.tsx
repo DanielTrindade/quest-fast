@@ -27,6 +27,7 @@ import {
   type Skill,
 } from '@quest-fast/shared';
 import { AbilityBlock } from '../../components/AbilityBlock';
+import { AdvancementNotice } from '../../components/AdvancementNotice';
 import { AttackCard } from '../../components/AttackCard';
 import { AttunedItems } from '../../components/AttunedItems';
 import { Avatar } from '../../components/Avatar';
@@ -83,6 +84,7 @@ function SheetHead({ character, isOwner }: { character: CharacterSheet; isOwner:
         <p className="text-small text-text-secondary">{isOwner ? 'Seu personagem' : `Ficha de ${character.ownerName}`}</p>
         <SheetIdentity backgroundName={character.background} species={character.race} className={character.class}
           subclass={character.subclass} level={character.level} experience={character.experience} />
+        <AdvancementNotice level={character.level} experience={character.experience} pendingMilestones={character.pendingMilestones} />
       </div>
     </div>
   );

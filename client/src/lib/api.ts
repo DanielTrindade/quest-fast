@@ -42,6 +42,8 @@ import type {
   InventoryResponse,
   InventoryTransferInput,
   MeResponse,
+  RewardDistributionRequest,
+  RewardDistributionResponse,
   OnboardingPatch,
   OnboardingResponse,
   MembersResponse,
@@ -357,6 +359,8 @@ export const api = {
     request<InventoryResponse>(`/api/campaigns/${campaignId}/inventory/coins`, { method: 'POST', body: JSON.stringify(input) }),
   transferInventory: (campaignId: string, input: InventoryTransferInput) =>
     request<InventoryResponse>(`/api/campaigns/${campaignId}/inventory/transfer`, { method: 'POST', body: JSON.stringify(input) }),
+  distributeRewards: (campaignId: string, input: RewardDistributionRequest) =>
+    request<RewardDistributionResponse>(`/api/campaigns/${campaignId}/rewards`, { method: 'POST', body: JSON.stringify(input) }),
 
   worldEntries: (campaignId: string) => request<WorldListResponse>(`/api/campaigns/${campaignId}/world`),
   worldEntry: (campaignId: string, entryId: string) =>
