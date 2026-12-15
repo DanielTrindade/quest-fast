@@ -27,14 +27,14 @@ function itemTransfer(characterId: string, itemId: string, quantity: number, dir
   return { kind: 'item', itemId, quantity, direction, characterId };
 }
 
-function transferItemHandler(enabled: boolean, characterId: string, mutate: (input: InventoryTransferInput) => void) {
-  if (!enabled) return undefined;
+function transferItemHandler(isOwner: boolean, context: SheetContext, characterId: string, mutate: (input: InventoryTransferInput) => void) {
+  if (!isOwner || context !== 'table') return undefined;
   return (itemId: string, quantity: number, direction: 'toCharacter' | 'toChest') =>
     mutate(itemTransfer(characterId, itemId, quantity, direction));
 }
 
-function transferCoinsHandler(enabled: boolean, characterId: string, mutate: (input: InventoryTransferInput) => void) {
-  if (!enabled) return undefined;
+function transferCoinsHandler(isOwner: boolean, context: SheetContext, characterId: string, mutate: (input: InventoryTransferInput) => void) {
+  if (!isOwner || context !== 'table') return undefined;
   return (direction: 'toCharacter' | 'toChest', coins: Partial<Coins>) =>
     mutate({ kind: 'coins', direction, characterId, coins });
 }
@@ -43,37 +43,6 @@ function inventoryErrorOf(inventory: { isError: boolean; error: unknown }, trans
   if (inventory.isError) return errorMessage(inventory.error);
   if (transfer.isError) return errorMessage(transfer.error);
   return null;
-}
-
-function errorText(isError: boolean, error: unknown) {
-  return isError ? errorMessage(error) : null;
-}
-
-function stateChangeHandler(isOwner: boolean, mutate: (state: CharacterStateInput) => void) {
-  if (!isOwner) return undefined;
-  return (state: CharacterStateInput) => mutate(state);
-}
-
-function editHandler(onEdit: ((sheet: CharacterSheet) => void) | undefined, character: CharacterSheet) {
-  if (!onEdit) return undefined;
-  return () => onEdit(character);
-}
-
-function showBonusBar(character: CharacterSheet | undefined, isOwner: boolean, context: SheetContext) {
-  return Boolean(character && isOwner && context === 'table');
-}
-
-function sheetTitle(character: CharacterSheet | undefined) {
-  return character ? character.name : 'Ficha';
-}
-
-function sheetDescription(character: CharacterSheet | undefined) {
-  if (!character) return 'Carregando ficha…';
-  return `${character.race} · ${character.class} · nível ${character.level}`;
-}
-
-function canTransferToSheet(isOwner: boolean, context: SheetContext) {
-  return isOwner && context === 'table';
 }
 
 export function CharacterSheetDialog({
@@ -155,7 +124,6 @@ export function CharacterSheetDialog({
   });
 
   const isOwner = character?.ownerId === currentUserId;
-  const canTransfer = canTransferToSheet(isOwner, context);
 
   return (
     <Dialog
@@ -172,8 +140,10 @@ export function CharacterSheetDialog({
           transfer.reset();
         }
       }}
-      title={sheetTitle(character)}
-      description={sheetDescription(character)}
+      title={character?.name ?? 'Ficha'}
+      description={
+        character ? `${character.race} · ${character.class} · nível ${character.level}` : 'Carregando ficha…'
+      }
     >
       {sheet.isPending && (
         <div className={stack} aria-busy="true" aria-label="Carregando ficha">
@@ -196,7 +166,7 @@ export function CharacterSheetDialog({
         </div>
       )}
 
-      {showBonusBar(character, isOwner, context) && <TableRollBonusBar />}
+      {character && isOwner && context === 'table' && <TableRollBonusBar />}
       {character && (
         <CharacterSheetView
           character={character}
@@ -204,22 +174,22 @@ export function CharacterSheetDialog({
           canDelete={isOwner || isMaster}
           context={context}
           rolling={roll.isPending}
-          rollError={errorText(roll.isError, roll.error)}
+          rollError={roll.isError ? errorMessage(roll.error) : null}
           lastRoll={lastRoll}
           stateSaving={changeState.isPending}
-          stateError={errorText(changeState.isError, changeState.error)}
-          onStateChange={stateChangeHandler(isOwner, changeState.mutate)}
+          stateError={changeState.isError ? errorMessage(changeState.error) : null}
+          onStateChange={isOwner ? (state) => changeState.mutate(state) : undefined}
           confirmingDelete={confirmingDelete}
           deleting={remove.isPending}
-          deleteError={errorText(remove.isError, remove.error)}
+          deleteError={remove.isError ? errorMessage(remove.error) : null}
           inventory={inventory.data?.inventory}
           inventoryLoading={inventory.isPending}
           inventorySaving={transfer.isPending}
           inventoryError={inventoryErrorOf(inventory, transfer)}
-          onTransferItem={transferItemHandler(canTransfer, characterId, transfer.mutate)}
-          onTransferCoins={transferCoinsHandler(canTransfer, characterId, transfer.mutate)}
+          onTransferItem={transferItemHandler(isOwner, context, characterId, transfer.mutate)}
+          onTransferCoins={transferCoinsHandler(isOwner, context, characterId, transfer.mutate)}
           onRoll={roll.mutate}
-          onEdit={editHandler(onEdit, character)}
+          onEdit={onEdit && (() => onEdit(character))}
           onAskDelete={() => setConfirmingDelete(true)}
           onCancelDelete={() => setConfirmingDelete(false)}
           onConfirmDelete={() => remove.mutate()}
