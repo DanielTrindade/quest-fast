@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "30d677b7-e421-4c77-a5a2-e355e296f97a",
+  "id": "1b38de0e-4bd7-4263-b113-6aa3bc8efbfa",
   "prevIds": [
     "affe9d56-72c2-432b-b7d3-be7dd02ea996"
   ],
@@ -2230,7 +2230,7 @@
       "type": "text",
       "notNull": true,
       "autoincrement": false,
-      "default": "'{\"role\":null,\"tourCompletedAt\":null,\"hintsSeen\":[],\"inviteSharedAt\":null,\"trainingCompletedAt\":null}'",
+      "default": "'{\"role\":null,\"tourCompletedAt\":null,\"hintsSeen\":[],\"inviteSharedAt\":null}'",
       "generated": null,
       "entityType": "columns"
     },

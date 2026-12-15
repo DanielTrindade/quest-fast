@@ -51,7 +51,9 @@ export const users = sqliteTable(
     onboarding: text('onboarding', { mode: 'json' })
       .$type<OnboardingState>()
       .notNull()
-      .default({ role: null, tourCompletedAt: null, hintsSeen: [], inviteSharedAt: null, trainingCompletedAt: null }),
+      // Kept as the historical default: changing it makes drizzle rebuild users,
+      // which fires ON DELETE CASCADE on every table that references it.
+      .default({ role: null, tourCompletedAt: null, hintsSeen: [], inviteSharedAt: null } as unknown as OnboardingState),
     createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(now),
     updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull().default(now),
   },
