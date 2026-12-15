@@ -26,6 +26,7 @@ import {
   type HitDie,
   type MultiPolygon,
   type OnboardingState,
+  type RewardDistributionResponse,
   type SaveBonuses,
   type Skill,
   type Spell,
@@ -202,6 +203,7 @@ export const characters = sqliteTable(
     background: text('background').notNull().default(''),
     alignment: text('alignment').notNull().default(''),
     experience: integer('experience').notNull().default(0),
+    pendingMilestones: integer('pending_milestones').notNull().default(0),
     size: text('size', { enum: SIZES }).notNull().default('medium'),
     shield: integer('shield', { mode: 'boolean' }).notNull().default(false),
     /** Meters, as the Portuguese sheet writes it. */
@@ -304,6 +306,34 @@ export const groupItems = sqliteTable(
 );
 
 export type GroupItemRow = typeof groupItems.$inferSelect;
+
+/**
+ * A reward distribution the master applied, keyed by the client's request id
+ * so a resend applies nothing twice; a different body under the same id is
+ * refused. The stored result answers the replay.
+ */
+export const rewardDistributions = sqliteTable(
+  'reward_distributions',
+  {
+    id: text('id').primaryKey(),
+    campaignId: text('campaign_id')
+      .notNull()
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    requestId: text('request_id').notNull(),
+    requestHash: text('request_hash').notNull(),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => users.id),
+    result: text('result', { mode: 'json' }).$type<RewardDistributionResponse>().notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(now),
+  },
+  (table) => [
+    uniqueIndex('reward_distributions_campaign_request_idx').on(table.campaignId, table.requestId),
+    index('reward_distributions_campaign_id_idx').on(table.campaignId),
+  ],
+);
+
+export type RewardDistributionRow = typeof rewardDistributions.$inferSelect;
 
 // --- Phase 2: combat and bestiary ---------------------------------------------
 
