@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, ne } from 'drizzle-orm';
+import { and, asc, eq, isNull, ne } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { assets, campaignMembers, campaigns, characters, users, type CharacterRow, type Db } from '@quest-fast/db';
 import {
@@ -67,6 +67,7 @@ import { settleCharacterConcentration } from '../combat/leave.ts';
 import { bumpScenes, publishScenes } from '../scenes/store.ts';
 import { deleteCharacter, publishCharacterEncounters, publishCharacterScenes, publishSheetEncounters, settleCharacterReminders, spendSheetAttack } from '../combat/routes.ts';
 import { boundedInteger, fail, isInputError, parseAttack, shortText, withInput } from '../validation.ts';
+import { maybeCompleteTraining } from '../training/service.ts';
 
 function uniqueStrings<T>(values: T[]): T[] {
   return [...new Set(values)];
@@ -856,15 +857,15 @@ export function characterRoutes() {
       // In a running fight the attack spends the turn as the combat's own does.
       const refused = used ? spendSheetAttack(tx, c.var.campaignId, characterId, used.cost) : null;
       if (refused) return { error: refused };
-      return {
-        event: recordRollEvent(tx, {
-          campaignId: c.var.campaignId,
-          userId: c.var.user.id,
-          userName: c.var.user.name,
-          secret: false,
-          payload: parsed.payload,
-        }),
-      };
+      const event = recordRollEvent(tx, {
+        campaignId: c.var.campaignId,
+        userId: c.var.user.id,
+        userName: c.var.user.name,
+        secret: false,
+        payload: parsed.payload,
+      });
+      maybeCompleteTraining(tx, c.var.campaignId, c.var.user.id);
+      return { event };
     });
     if ('error' in outcome) return c.json({ error: outcome.error }, 422);
     hub.publish(c.var.campaignId, outcome.event);
@@ -904,7 +905,7 @@ export function myCharacterRoutes() {
       .innerJoin(campaigns, eq(campaigns.id, characters.campaignId))
       .innerJoin(users, eq(users.id, characters.ownerId))
       .leftJoin(assets, eq(assets.id, characters.avatarAssetId))
-      .where(eq(characters.ownerId, c.var.user.id))
+      .where(and(eq(characters.ownerId, c.var.user.id), isNull(campaigns.trainingUserId)))
       .orderBy(asc(characters.createdAt), asc(characters.id))
       .all();
     const mine: MyCharacter[] = rows.map(({ campaignName, campaignArchivedAt, ...row }) => ({

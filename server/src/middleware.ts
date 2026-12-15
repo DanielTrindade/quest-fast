@@ -6,6 +6,7 @@ import { getCookie } from 'hono/cookie';
 import type { Context } from './context.ts';
 import { SESSION_COOKIE, sessionUser } from './auth/session.ts';
 import { startWrite } from './campaigns/archive-gate.ts';
+import { TRAINING_ACTIVITY_TOUCH_MS, touchTrainingCampaign } from './training/service.ts';
 
 /** No data route answers without a valid session. */
 export const requireAuth = createMiddleware<Context>(async (c, next) => {
@@ -58,7 +59,12 @@ export function requireCampaignRole(...allowedRoles: Role[]) {
     if (!campaignId) return c.json({ error: 'Campanha não informada.' }, 400);
 
     const member = db
-      .select({ role: campaignMembers.role, archivedAt: campaigns.archivedAt })
+      .select({
+        role: campaignMembers.role,
+        archivedAt: campaigns.archivedAt,
+        trainingUserId: campaigns.trainingUserId,
+        lastActivityAt: campaigns.lastActivityAt,
+      })
       .from(campaignMembers)
       .innerJoin(campaigns, eq(campaigns.id, campaignMembers.campaignId))
       .where(and(eq(campaignMembers.campaignId, campaignId), eq(campaignMembers.userId, user.id)))
@@ -67,6 +73,9 @@ export function requireCampaignRole(...allowedRoles: Role[]) {
     if (!member) return c.json({ error: 'Campanha não encontrada.' }, 404);
     if (allowedRoles.length > 0 && !allowedRoles.includes(member.role)) {
       return c.json({ error: 'Ação permitida apenas ao mestre.' }, 403);
+    }
+    if (member.trainingUserId === user.id && (!member.lastActivityAt || Date.now() - member.lastActivityAt.getTime() > TRAINING_ACTIVITY_TOUCH_MS)) {
+      touchTrainingCampaign(db, campaignId);
     }
     const archived = member.archivedAt !== null;
     const gated = !READ_METHODS.has(c.req.method) && !c.var.archivedWrites;

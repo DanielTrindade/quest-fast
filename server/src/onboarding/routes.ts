@@ -27,7 +27,12 @@ function campaignsAs(db: Db, userId: string, role: 'master' | 'player') {
     .select({ id: campaignMembers.campaignId })
     .from(campaignMembers)
     .innerJoin(campaigns, eq(campaigns.id, campaignMembers.campaignId))
-    .where(and(eq(campaignMembers.userId, userId), eq(campaignMembers.role, role), isNull(campaigns.archivedAt)))
+    .where(and(
+      eq(campaignMembers.userId, userId),
+      eq(campaignMembers.role, role),
+      isNull(campaigns.archivedAt),
+      isNull(campaigns.trainingUserId),
+    ))
     .orderBy(asc(campaignMembers.joinedAt), asc(campaignMembers.campaignId))
     .all()
     .map((row) => row.id);
@@ -50,11 +55,19 @@ export function onboardingFacts(db: Db, userId: string, state: OnboardingState):
       .limit(1)
       .all()),
     inviteShared: state.inviteSharedAt !== null,
-    hasCharacter: exists(db.select({ id: characters.id }).from(characters).where(eq(characters.ownerId, userId)).limit(1).all()),
+    trainingCompleted: state.trainingCompletedAt !== null,
+    hasCharacter: exists(db
+      .select({ id: characters.id })
+      .from(characters)
+      .innerJoin(campaigns, eq(campaigns.id, characters.campaignId))
+      .where(and(eq(characters.ownerId, userId), isNull(campaigns.trainingUserId)))
+      .limit(1)
+      .all()),
     hasRolled: exists(db
       .select({ id: sessionEvents.id })
       .from(sessionEvents)
-      .where(and(eq(sessionEvents.userId, userId), eq(sessionEvents.type, 'roll')))
+      .innerJoin(campaigns, eq(campaigns.id, sessionEvents.campaignId))
+      .where(and(eq(sessionEvents.userId, userId), eq(sessionEvents.type, 'roll'), isNull(campaigns.trainingUserId)))
       .limit(1)
       .all()),
     hasScene: inMastered && exists(db

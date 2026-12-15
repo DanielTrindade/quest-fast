@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { Hono, type Context as HonoContext } from 'hono';
 import { campaignBans, campaignMembers, campaigns, users, type Db } from '@quest-fast/db';
 import { normalizeInviteCode, type CampaignArchiveResponse } from '@quest-fast/shared';
@@ -67,6 +67,7 @@ export function campaignRoutes(attempts: AttemptLimiter) {
         role: 'master',
         inviteCode: campaign.inviteCode,
         archivedAt: null,
+        training: false,
       },
       201,
     );
@@ -85,7 +86,7 @@ export function campaignRoutes(attempts: AttemptLimiter) {
       })
       .from(campaignMembers)
       .innerJoin(campaigns, eq(campaigns.id, campaignMembers.campaignId))
-      .where(eq(campaignMembers.userId, c.var.user.id))
+      .where(and(eq(campaignMembers.userId, c.var.user.id), isNull(campaigns.trainingUserId)))
       .orderBy(desc(campaignMembers.joinedAt))
       .all();
     return c.json({ campaigns: rows.map((row) => ({ ...row, archivedAt: row.archivedAt?.toISOString() ?? null })) });
@@ -104,7 +105,7 @@ export function campaignRoutes(attempts: AttemptLimiter) {
     if (wait) return tooManyAttempts(c, wait);
 
     const campaign = db.select().from(campaigns).where(eq(campaigns.inviteCode, code)).get();
-    if (!campaign) {
+    if (!campaign || campaign.trainingUserId !== null) {
       attempts.fail(guesser);
       return c.json({ error: 'Código de convite inválido.' }, 404);
     }
@@ -140,9 +141,10 @@ export function campaignRoutes(attempts: AttemptLimiter) {
       name: campaign.name,
       description: campaign.description,
       role: c.var.role,
-      // The code only exists in the master's response.
-      ...(c.var.role === 'master' ? { inviteCode: campaign.inviteCode } : {}),
+      // The code only exists in the master's response; a training table has no invite.
+      ...(c.var.role === 'master' && campaign.trainingUserId === null ? { inviteCode: campaign.inviteCode } : {}),
       archivedAt: campaign.archivedAt?.toISOString() ?? null,
+      training: campaign.trainingUserId !== null,
     });
   });
 
@@ -186,6 +188,10 @@ export function campaignRoutes(attempts: AttemptLimiter) {
 
   routes.post('/:campaignId/invite', requireCampaignRole('master'), (c) => {
     const { db } = c.var.deps;
+    const campaign = db.select({ trainingUserId: campaigns.trainingUserId }).from(campaigns).where(eq(campaigns.id, c.var.campaignId)).get();
+    if (campaign?.trainingUserId != null) {
+      return c.json({ error: 'Mesa de treino não tem convite.' }, 409);
+    }
     const inviteCode = withUniqueCode((code) => {
       db.update(campaigns).set({ inviteCode: code }).where(eq(campaigns.id, c.var.campaignId)).run();
       return code;

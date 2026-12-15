@@ -15,6 +15,7 @@ import { encounterRoutes } from './combat/routes.ts';
 import { sceneRoutes } from './scenes/routes.ts';
 import { worldRoutes } from './world/routes.ts';
 import { onboardingRoutes } from './onboarding/routes.ts';
+import { trainingRoutes } from './training/routes.ts';
 import { settleAbandonedLock } from './scenes/tokens.ts';
 import type { Context, Deps } from './context.ts';
 import { requireAuth } from './middleware.ts';
@@ -52,6 +53,7 @@ export function createApp({ serveClient = true, inviteAttempts, chatRate, ...dep
 
   app.route('/api/me/characters', myCharacterRoutes());
   app.route('/api/me/onboarding', onboardingRoutes());
+  app.route('/api/me/training', trainingRoutes());
   app.route('/api/invites', inviteRoutes(attempts));
   app.route('/api/campaigns', campaignRoutes(attempts));
   app.route('/api/campaigns/:campaignId/characters', characterRoutes());

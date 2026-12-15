@@ -108,6 +108,7 @@ import {
   type LoadedEncounter,
 } from './state.ts';
 import { beginTurn, budgetOf, writeBudget } from './turn.ts';
+import { maybeCompleteTraining } from '../training/service.ts';
 import { endCombatant, handOffTurn, isSummon, recordSummon, releaseSummons, settleSummons, startEffectsOf } from './leave.ts';
 
 type Status = 403 | 404 | 409 | 422;
@@ -328,11 +329,12 @@ const LINK_INVALID = 'Vínculo da invocação inválido.';
 
 /** A combatant and everyone up its chain of summoners, loops cut short. */
 function summonedBy(loaded: LoadedEncounter, combatantId: string): Set<string> {
+  const byId = new Map(loaded.combatants.map((combatant) => [combatant.row.id, combatant]));
   const chain = new Set<string>();
   let current: string | null = combatantId;
   while (current !== null && !chain.has(current)) {
     chain.add(current);
-    current = loaded.combatants.find((combatant) => combatant.row.id === current)?.row.summonerId ?? null;
+    current = byId.get(current)?.row.summonerId ?? null;
   }
   return chain;
 }
@@ -421,10 +423,11 @@ function addSummon(mutation: Mutation, body: Record<string, unknown>) {
 /** The feed tells each summon that came in, and who summoned it. */
 function tellJoined(mutation: Mutation, ids: readonly string[]) {
   const current = loadEncounter(mutation.tx, mutation.loaded.encounter);
+  const byId = new Map(current.combatants.map((combatant) => [combatant.row.id, combatant]));
   for (const id of ids) {
-    const summon = current.combatants.find((combatant) => combatant.row.id === id);
+    const summon = byId.get(id);
     if (!summon || !isSummon(summon.row)) continue;
-    const summoner = current.combatants.find((combatant) => combatant.row.id === summon.row.summonerId);
+    const summoner = summon.row.summonerId !== null ? byId.get(summon.row.summonerId) : undefined;
     tellSummon(mutation, summon, { action: 'joined', ...(summoner ? { summonerName: summoner.name } : {}) });
   }
 }
@@ -1731,6 +1734,7 @@ async function mutate(
         .where(eq(encounters.id, encounter.id))
         .run();
       bumpScenes(tx, shown);
+      maybeCompleteTraining(tx, c.var.campaignId, viewer.userId);
       const after = loadEncounter(tx, findEncounter(tx, c.var.campaignId, encounter.id)!);
       waiting = [...turnWaiters(before, after), ...controlLost(before, after)];
       return after;
