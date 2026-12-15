@@ -1,13 +1,21 @@
 import {
   CHARACTER_LIMITS,
   COINS,
+  REWARD_REQUEST_CONFLICT,
   applyXpGain,
   parseRewardDistribution,
   type Coin,
   type Coins,
   type RewardDistributionRequest,
 } from '@quest-fast/shared';
+import { ApiError } from './api';
 import { newRowId } from './form-attacks';
+
+export const REWARD_CONFLICT_NOTICE = `${REWARD_REQUEST_CONFLICT} A distribuição anterior pode ter sido aplicada; confira o feed antes de tentar de novo.`;
+
+export function isRewardRequestConflict(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 409 && error.message === REWARD_REQUEST_CONFLICT;
+}
 
 export type RewardMode = 'xp' | 'milestone' | 'treasure';
 export type DraftItem = { rowId: string; name: string; quantity: string; note: string; characterId: string };

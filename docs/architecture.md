@@ -401,7 +401,9 @@ Tudo acontece numa transação SQLite: fichas, moedas do baú, itens, evento
 `reward.distributed` no feed (visível à mesa) e o registro em
 `reward_distributions`. O cliente gera um UUID por pedido; repetir o mesmo
 pedido devolve a resposta gravada sem aplicar nada de novo, e o mesmo UUID com
-outro corpo responde 409. Qualquer recusa no meio (XP estourando o teto,
+outro corpo responde 409: o cliente avisa que a distribuição anterior pode ter
+sido aplicada, manda conferir o feed e gera outro UUID para a próxima
+tentativa. Qualquer recusa no meio (XP estourando o teto,
 moedas passando de 999.999, limite de 500 itens) desfaz a distribuição
 inteira, inclusive o registro de idempotência. A mesa arquivada recusa com o
 409 de sempre, e um evento no feed e `characters.changed`/`inventory.changed`

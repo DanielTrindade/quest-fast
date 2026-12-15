@@ -199,6 +199,7 @@ export {
 } from './inventory.ts';
 export {
   REWARD_LIMITS,
+  REWARD_REQUEST_CONFLICT,
   XP_THRESHOLDS,
   advancementStatus,
   applyXpGain,

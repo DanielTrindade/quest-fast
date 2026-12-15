@@ -5,6 +5,7 @@ import { campaigns, characters, groupItems, rewardDistributions, type CharacterR
 import {
   CHARACTER_LIMITS,
   INVENTORY_LIMITS,
+  REWARD_REQUEST_CONFLICT,
   applyCoinDelta,
   applyXpGain,
   coinChangeMessage,
@@ -82,7 +83,7 @@ export function rewardRoutes() {
         .get();
       if (existing) {
         if (existing.requestHash !== requestHash) {
-          return failure(409, 'Este pedido de recompensa já foi usado com outros dados.');
+          return failure(409, REWARD_REQUEST_CONFLICT);
         }
         return { status: 200, response: existing.result, written: false };
       }

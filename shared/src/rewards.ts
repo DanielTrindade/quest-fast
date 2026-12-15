@@ -12,6 +12,8 @@ export const REWARD_LIMITS = {
   items: INVENTORY_LIMITS.itemsPerCampaign,
 } as const;
 
+export const REWARD_REQUEST_CONFLICT = 'Este pedido de recompensa já foi usado com outros dados.';
+
 export type RewardGrant =
   | { kind: 'xp'; xp: number }
   | { kind: 'milestone'; milestone: string };

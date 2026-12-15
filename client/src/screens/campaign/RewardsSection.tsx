@@ -8,6 +8,7 @@ import { Button } from '../../components/ui/button';
 import { api } from '../../lib/api';
 import { mergeFeedEvent } from '../../lib/feed-cache';
 import { inventoryKey } from '../../lib/inventory-cache';
+import { REWARD_CONFLICT_NOTICE, isRewardRequestConflict, newRewardRequestId } from '../../lib/reward-form';
 import { errorMessage, useCampaignScreen } from './campaign-screen';
 
 function successNotice(response: RewardDistributionResponse): string {
@@ -21,6 +22,7 @@ export function RewardsSection({ campaignId }: { campaignId: string }) {
   const { archived } = useCampaignScreen(campaignId);
   const queryClient = useQueryClient();
   const [formKey, setFormKey] = useState(0);
+  const [requestId, setRequestId] = useState(newRewardRequestId);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const characters = useQuery({
@@ -33,6 +35,7 @@ export function RewardsSection({ campaignId }: { campaignId: string }) {
       mergeFeedEvent(queryClient, campaignId, response.event);
       setError(null);
       setNotice(successNotice(response));
+      setRequestId(newRewardRequestId());
       setFormKey((current) => current + 1);
       void queryClient.invalidateQueries({ queryKey: ['characters', campaignId] });
       void queryClient.invalidateQueries({ queryKey: ['character', campaignId] });
@@ -41,6 +44,11 @@ export function RewardsSection({ campaignId }: { campaignId: string }) {
     },
     onError: (caught) => {
       setNotice(null);
+      if (isRewardRequestConflict(caught)) {
+        setRequestId(newRewardRequestId());
+        setError(REWARD_CONFLICT_NOTICE);
+        return;
+      }
       setError(errorMessage(caught));
     },
   });
@@ -77,6 +85,7 @@ export function RewardsSection({ campaignId }: { campaignId: string }) {
           experience,
           pendingMilestones,
         }))}
+        requestId={requestId}
         pending={distribute.isPending}
         error={error}
         onSubmit={(request) => {

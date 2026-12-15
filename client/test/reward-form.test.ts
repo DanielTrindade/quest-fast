@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { REWARD_REQUEST_CONFLICT } from '@quest-fast/shared';
+import { ApiError } from '../src/lib/api.ts';
 import {
+  REWARD_CONFLICT_NOTICE,
   buildRewardDraft,
   emptyCoinDraft,
+  isRewardRequestConflict,
   newDraftItem,
   newRewardRequestId,
   parseCoinsDraft,
@@ -14,6 +18,16 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 test('a request id is a fresh UUID', () => {
   assert.match(newRewardRequestId(), UUID);
   assert.notEqual(newRewardRequestId(), newRewardRequestId());
+});
+
+test('only the reused-request conflict gets the check-the-feed notice', () => {
+  const conflict = new ApiError(409, REWARD_REQUEST_CONFLICT);
+  assert.equal(isRewardRequestConflict(conflict), true);
+  assert.match(REWARD_CONFLICT_NOTICE, /pode ter sido aplicada/);
+  assert.match(REWARD_CONFLICT_NOTICE, /confira o feed/);
+  assert.equal(isRewardRequestConflict(new ApiError(409, 'Esta mesa está arquivada.')), false);
+  assert.equal(isRewardRequestConflict(new ApiError(422, REWARD_REQUEST_CONFLICT)), false);
+  assert.equal(isRewardRequestConflict(new Error(REWARD_REQUEST_CONFLICT)), false);
 });
 
 test('coin draft reads non-negative integers and omits zero denominations', () => {

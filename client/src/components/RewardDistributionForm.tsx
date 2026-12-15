@@ -436,17 +436,20 @@ function ItemsFieldset({
 
 export function RewardDistributionForm({
   characters,
+  requestId: controlledRequestId,
   pending = false,
   error = null,
   onSubmit,
 }: {
   characters: RewardRecipient[];
+  requestId?: string;
   pending?: boolean;
   error?: string | null;
   onSubmit: (request: RewardDistributionRequest) => void;
 }) {
   const idPrefix = useId();
-  const [requestId] = useState(newRewardRequestId);
+  const [ownRequestId] = useState(newRewardRequestId);
+  const requestId = controlledRequestId ?? ownRequestId;
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [mode, setMode] = useState<RewardMode>('xp');
   const [xp, setXp] = useState('');
@@ -507,7 +510,7 @@ export function RewardDistributionForm({
         error={error}
         pending={pending}
         valid={previewValid}
-        onSubmit={onSubmit}
+        onSubmit={(request) => onSubmit({ ...request, requestId })}
         onBack={() => setStep('edit')}
       />
     );
