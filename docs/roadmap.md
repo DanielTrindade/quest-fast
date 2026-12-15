@@ -472,8 +472,10 @@ ficha continua intacto ao lado, mover parte da quantidade divide a linha e
 excluir o personagem devolve os itens ao baú. Moedas do baú e da ficha são
 editadas por diferença (delta), com teto de 999.999 por denominação que
 recusa em vez de truncar; o `PATCH` da ficha não grava moedas quando não
-vieram, e o formulário só manda as moedas alteradas, então um formulário
-aberto antes de uma transferência não restaura o saldo antigo. A tela
+vieram, e o formulário completo manda na edição a diferença (`coinsDelta`)
+contra o saldo de quando abriu, aplicada ao saldo atual, então um formulário
+aberto antes de uma transferência não restaura o saldo antigo nem apaga a
+transferência. A tela
 Inventário da campanha mostra o baú, os itens nas fichas e as transferências;
 a aba Inventário da ficha mostra e move os itens e moedas do personagem. Os
 limites de nome, nota, quantidade e de 500 itens por campanha são recusados

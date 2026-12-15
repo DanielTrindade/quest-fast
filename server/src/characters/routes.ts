@@ -51,6 +51,7 @@ import {
   type Attack,
   type CharacterSheet,
   type CharacterSummary,
+  type CoinDelta,
   type Coins,
   type DeathSaves,
   type HitDie,
@@ -138,6 +139,14 @@ function parseCoins(value: unknown): Coins | undefined {
     coins[coin] = amount;
   }
   return coins;
+}
+
+function parseCoinsDelta(source: Record<string, unknown>): CoinDelta | undefined {
+  if (source.coinsDelta === undefined) return undefined;
+  if (source.coins !== undefined) fail('Envie moedas ou a mudança de moedas, não as duas.');
+  const parsed = parseCoinDelta(source.coinsDelta);
+  if ('error' in parsed) fail(parsed.error);
+  return parsed.delta;
 }
 
 /** Everything the official sheet added, with the default of a new sheet. */
@@ -248,7 +257,7 @@ type CoreFields = {
   avatarAssetId: string | null;
 };
 
-type ParsedSheet = { core: CoreFields; official: Partial<OfficialFields> };
+type ParsedSheet = { core: CoreFields; official: Partial<OfficialFields>; coinsDelta?: CoinDelta };
 
 function parseOfficial(source: Record<string, unknown>): Partial<OfficialFields> {
   const official: Partial<OfficialFields> = {
@@ -414,6 +423,7 @@ function parseCharacterInput(body: unknown): ParsedSheet {
       avatarAssetId,
     },
     official: parseOfficial(source),
+    coinsDelta: parseCoinsDelta(source),
   };
 }
 
@@ -615,7 +625,8 @@ export function characterRoutes() {
     const { db } = c.var.deps;
     const body = await c.req.json().catch(() => ({}));
     const result = await withInput(() => {
-      const { core, official: sent } = parseCharacterInput(body);
+      const { core, official: sent, coinsDelta } = parseCharacterInput(body);
+      if (coinsDelta !== undefined) fail('Mudança de moedas só vale ao editar a ficha.');
       checkAvatar(db, c.var.campaignId, core.avatarAssetId);
       const official = checkExpertise({ ...officialDefaults(), ...sent }, core.skills, sent.expertise !== undefined);
       // A new character starts rested: full hit points, nothing spent. The
@@ -660,19 +671,27 @@ export function characterRoutes() {
           return { status: 403 as const, error: 'Apenas o dono da ficha pode editá-la.' };
         }
         const current = toSheet(row, c.var.deps.assets);
-        const { core, official: sent } = parseCharacterInput(body);
+        const { core, official: sent, coinsDelta } = parseCharacterInput(body);
         checkAvatar(tx, c.var.campaignId, core.avatarAssetId);
         // Fields the request did not send keep their stored value.
         const official = checkExpertise({ ...officialFromSheet(current), ...sent }, core.skills, sent.expertise !== undefined);
         // Aid in the running fight still counts on top of the new maximum.
         const hp = core.hp + hpMaxBonusOf(tx, current.id);
         const fitted = fitStateToSheet(current, { hp, level: core.level, spellSlotTotals: official.spellSlotTotals });
+        let coins: Coins | undefined;
+        if (coinsDelta !== undefined) {
+          const applied = applyCoinDelta(current.coins, coinsDelta);
+          if ('error' in applied) fail(coinChangeMessage(applied.error));
+          coins = applied.coins;
+        } else if (sent.coins !== undefined) {
+          coins = sent.coins;
+        }
         const { coins: _coins, ...officialWithoutCoins } = officialColumns(official);
         tx.update(characters)
           .set({
             ...core,
             ...officialWithoutCoins,
-            ...(sent.coins === undefined ? {} : { coins: official.coins }),
+            ...(coins === undefined ? {} : { coins }),
             hpCurrent: fitted.hpCurrent,
             hitDiceSpent: fitted.hitDiceSpent,
             spellSlots: fitted.spellSlots,

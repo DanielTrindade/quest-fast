@@ -217,7 +217,8 @@ export type CharacterSheet = {
 /**
  * What the editor sends to create or update a sheet. Everything added by the
  * official sheet is optional and defaults on the server, so older clients stay
- * valid. Session state is not part of it, except coins (starting gold).
+ * valid. Session state is not part of it, except coins (starting gold) and
+ * coinsDelta (an edit by amount against the balance the form opened with).
  */
 export type CharacterInput = {
   name: string;
@@ -261,6 +262,8 @@ export type CharacterInput = {
   equipment?: string;
   attunedItems?: string[];
   coins?: Coins;
+  /** On edit, a change by amount against the current balance; not sent with `coins`. */
+  coinsDelta?: CoinDelta;
 };
 
 /** A partial update of what changes during play; absent keys stay as they are. */

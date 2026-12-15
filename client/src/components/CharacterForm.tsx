@@ -704,7 +704,7 @@ export function CharacterForm({ campaignId, character, onSaved, onSaveError, onR
     }
   };
 
-  const coins = formCoins(state.coins, character?.coins ?? null);
+  const coinFields = formCoins(state.coins, character?.coins ?? null);
   const buildInput = (): CharacterInput => ({
     name: state.name.trim(),
     race: state.race.trim(),
@@ -754,7 +754,7 @@ export function CharacterForm({ campaignId, character, onSaved, onSaveError, onR
     languages: state.languages.trim(),
     equipment: state.equipment.trim(),
     attunedItems: state.attunedItems.map((item) => item.trim()).filter(Boolean),
-    ...(coins === undefined ? {} : { coins }),
+    ...coinFields,
     avatarAssetId: state.avatarAssetId,
   });
 
@@ -773,7 +773,7 @@ export function CharacterForm({ campaignId, character, onSaved, onSaveError, onR
   const submit = () => {
     // Guarded here and not only on the button: Enter in a field submits too.
     if (importing) return;
-    const fieldErrors = validateCharacterInput(buildInput());
+    const fieldErrors = validateCharacterInput(buildInput(), character?.coins);
     const keys = (Object.keys(fieldErrors) as Array<keyof CharacterFieldErrors>).filter((key) => fieldErrors[key]);
     if (keys.length > 0) {
       setErrors(fieldErrors);

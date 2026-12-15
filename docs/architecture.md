@@ -354,9 +354,12 @@ os itens ao baú. Os limites (`INVENTORY_LIMITS`: nome 80, nota 200, quantidade
 recusam com 422/409, nunca truncam. As moedas do baú são editadas por delta
 (`POST …/inventory/coins`), então dois ajustes simultâneos somam em vez de se
 sobrescrever; a ficha também aplica `coinsDelta` em `PATCH …/state`, e o
-formulário só manda `coins` quando o valor mudou. O `PATCH` da ficha lê e grava
-na mesma transação e não grava `coins` quando não vieram, para um formulário
-aberto antes de uma transferência não restaurar o saldo antigo. Toda escrita
+formulário completo manda `coinsDelta` na edição, calculado contra o saldo do
+momento em que abriu, e só manda `coins` absoluto na criação. O `PATCH` da
+ficha lê e grava na mesma transação e, quando `coins`/`coinsDelta` não vieram,
+não grava moedas; quando vem `coinsDelta`, aplica sobre o saldo atual. Assim um
+formulário aberto antes de uma transferência não restaura o saldo antigo nem
+apaga a transferência ao editar as moedas. Toda escrita
 publica `inventory.changed` sem conteúdo para a sala, e a tela da campanha e a
 aba Inventário da ficha pedem o inventário de novo.
 

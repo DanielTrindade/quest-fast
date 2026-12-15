@@ -387,6 +387,30 @@ test('a sheet edit without coins keeps a transfer made after the form was opened
   assert.equal(after.coins.gp, 25);
 });
 
+test('a sheet edit sends the coin delta against the balance the form opened with', async () => {
+  const s = await setup();
+  await send(s.master, `${s.root}/inventory/coins`, 'POST', { delta: { gp: 50 } });
+  assert.equal((await transfer(s.player, s, { kind: 'coins', direction: 'toCharacter', characterId: s.kaelen.id, coins: { gp: 20 } })).status, 200);
+
+  // The form opened with 0 gp; the owner edited to 5 gp while a transfer of 20 gp landed.
+  const edited = await send(s.player, `${s.root}/characters/${s.kaelen.id}`, 'PATCH', { ...sheet('Kaelen'), coinsDelta: { gp: 5 } });
+  assert.equal(edited.status, 200, await edited.clone().text());
+  assert.equal((await body<CharacterResponse>(edited)).character.coins.gp, 25);
+
+  const insufficient = await send(s.player, `${s.root}/characters/${s.kaelen.id}`, 'PATCH', { ...sheet('Kaelen'), coinsDelta: { gp: -26 } });
+  assert.equal(insufficient.status, 422);
+  const overflow = await send(s.player, `${s.root}/characters/${s.kaelen.id}`, 'PATCH', { ...sheet('Kaelen'), coinsDelta: { gp: 999_999 } });
+  assert.equal(overflow.status, 422);
+  const both = await send(s.player, `${s.root}/characters/${s.kaelen.id}`, 'PATCH', {
+    ...sheet('Kaelen'), coins: { cp: 0, sp: 0, ep: 0, gp: 1, pp: 0 }, coinsDelta: { gp: 1 },
+  });
+  assert.equal(both.status, 422);
+  const created = await send(s.player, `${s.root}/characters`, 'POST', { ...sheet('Novo'), coinsDelta: { gp: 1 } });
+  assert.equal(created.status, 422);
+  const after = (await body<CharacterResponse>(await s.player(`${s.root}/characters/${s.kaelen.id}`))).character;
+  assert.equal(after.coins.gp, 25);
+});
+
 function next(socket: WebSocket, type: SocketMessage['type']): Promise<string> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`timed out waiting for ${type}`)), 2000);
