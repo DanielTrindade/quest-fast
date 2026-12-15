@@ -22,7 +22,7 @@ Atualizado em 2026-12-14.
 - **Retenção do feed (#198):** decidida sem descarte — o feed guarda o
   histórico completo, com a paginação por cursor que já existe, até que
   medições de uso real mostrem os sinais de revisão. O medidor somente leitura
-  é `npm run measure:feed -- <copia-do-banco.db`; decisão, porquê e sinais em
+  é `npm run measure:feed -- <copia-do-banco.db>`; decisão, porquê e sinais em
   [`architecture.md`](architecture.md#retenção-do-feed).
 - **Ficha oficial (D&D 2024):** identidade, combate, especialização,
   conjuração, inventário, personalidade e estado de sessão editável sem abrir

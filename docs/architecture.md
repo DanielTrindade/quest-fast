@@ -431,10 +431,15 @@ não faz seek até o cursor: o SQLite percorre desde o evento mais novo da
 campanha até achar os mais antigos. A primeira página é rápida; a página funda
 cresce com o total de eventos. Em teste sintético com 300 mil linhas (dados
 sintéticos, não medição de uso), o tempo ficou na ordem de 1 ms na primeira
-página e 150 ms na página funda. Do lado do navegador, páginas antigas
-carregadas e eventos ao vivo se acumulam na mesma lista do cache do feed
-(`lib/feed-cache.ts` e `SessionFeed.tsx`), sem limite explícito; recarregar a
-Mesa volta à página recente de 50 eventos.
+página e de algumas dezenas de ms (~30 ms) na página funda, crescendo
+linearmente com o total de eventos da campanha; o número depende da máquina.
+Quando o sinal aparecer, a correção barata é trocar o `OR` do cursor por uma
+comparação de row value, `(created_at, rowid) < (?, ?)`, fazendo o SQLite usar
+o índice (`campaign_id=? AND created_at<?`) — na mesma página funda sintética,
+o revisor mediu 0,2–0,4 ms. É só direção, não está implementado. Do lado do
+navegador, páginas antigas carregadas e eventos ao vivo se acumulam na mesma
+lista do cache do feed (`lib/feed-cache.ts` e `SessionFeed.tsx`), sem limite
+explícito; recarregar a Mesa volta à página recente de 50 eventos.
 
 **Sinais para rever a decisão.** A decisão volta à mesa quando as medições ou o
 uso real mostrarem algum destes:
