@@ -63,6 +63,30 @@ export function drawAttackRange(
   context.restore();
 }
 
+/** One square of the reach, clipped at the reach's edge but still starting on a grid line. */
+export type ReachTile = { left: number; top: number; right: number; bottom: number };
+
+/** The grid squares that make up a reach box, each clipped at the box's edges. */
+export function reachTiles(
+  area: { left: number; top: number; right: number; bottom: number },
+  grid: Pick<GridSettings, 'cellSize' | 'offsetX' | 'offsetY'>,
+): ReachTile[] {
+  const tiles: ReachTile[] = [];
+  const firstColumn = grid.offsetX + Math.floor((area.left - grid.offsetX) / grid.cellSize + 1e-6) * grid.cellSize;
+  const firstRow = grid.offsetY + Math.floor((area.top - grid.offsetY) / grid.cellSize + 1e-6) * grid.cellSize;
+  for (let top = firstRow; top < area.bottom - 1e-6; top += grid.cellSize) {
+    for (let left = firstColumn; left < area.right - 1e-6; left += grid.cellSize) {
+      tiles.push({
+        left: Math.max(left, area.left),
+        top: Math.max(top, area.top),
+        right: Math.min(left + grid.cellSize, area.right),
+        bottom: Math.min(top + grid.cellSize, area.bottom),
+      });
+    }
+  }
+  return tiles;
+}
+
 /** Below this side on screen a tile is too small to read as one: the area is a plain tint. */
 const MIN_TILE = 14;
 
@@ -91,16 +115,13 @@ export function drawReach(
     context.globalAlpha = 0.16 * alpha;
     context.fillRect(topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y);
   } else {
-    // The area starts on a square's edge (the token is on the grid), or is cut by the map's.
     const inset = Math.min(3, side * 0.06);
     context.lineWidth = 1;
     context.beginPath();
-    for (let top = area.top; top < area.bottom - 1e-6; top += grid.cellSize) {
-      for (let left = area.left; left < area.right - 1e-6; left += grid.cellSize) {
-        const from = toScreenPoint(input.view, { x: left, y: top });
-        const to = toScreenPoint(input.view, { x: Math.min(left + grid.cellSize, area.right), y: Math.min(top + grid.cellSize, area.bottom) });
-        context.roundRect(from.x + inset, from.y + inset, to.x - from.x - inset * 2, to.y - from.y - inset * 2, 4);
-      }
+    for (const tile of reachTiles(area, grid)) {
+      const from = toScreenPoint(input.view, { x: tile.left, y: tile.top });
+      const to = toScreenPoint(input.view, { x: tile.right, y: tile.bottom });
+      context.roundRect(from.x + inset, from.y + inset, to.x - from.x - inset * 2, to.y - from.y - inset * 2, 4);
     }
     context.globalAlpha = 0.16 * alpha;
     context.fill();
