@@ -404,6 +404,16 @@ A #113 põe as áreas de magia no `MapCanvas`, a barra no `AreaToolbar` e a list
 - **Acessível.** O resumo do mapa diz as áreas ("2 áreas no mapa: Teia (Cubo de 6 m), …"), a ajuda muda para a ferramenta na mão, e a lista diz forma, medida, quem fez e o token que a área segue. Cada cor tem nome para o leitor de tela.
 - Regras da ferramenta em `lib/area-tool.ts` e o store das prévias em `lib/area-preview.ts` (com teste em `client/test/area-tool.test.ts`), desenho em `lib/area-draw.ts` e a camada em `hooks/useAreaLayer.ts`.
 
+## Régua no mapa (22 de dezembro de 2026)
+
+A [#193](https://github.com/DanielTrindade/quest-fast/issues/193) põe a régua no `MapCanvas`, com a ferramenta no `RulerTool` e a barra no `RulerBar` (stories em `Componentes/MapCanvas`, "Régua: …", e `Componentes/RulerTool`). Nenhum token novo.
+
+- **Pressionar e arrastar mede; pressionar de novo faz uma curva.** O mesmo gesto serve ao mouse e ao toque, e dois dedos continuam movendo o mapa. Os pontos descansam no centro das casas; sem grid, onde o dedo parou.
+- **Some sozinha.** Solta, a régua fica 5 s, na tela de quem mede e na da mesa, e um toque nesse tempo continua o caminho. Nenhuma régua fica esquecida no mapa dos outros.
+- **Por cima dos tokens, tracejada.** Como a área de referência, é tracejada por não ser da cena: a sua em âmbar, a de outra pessoa em azul com o nome. A medida vai numa etiqueta opaca junto da ponta, para não se misturar ao nome de um token; em tela estreita o nome é abreviado, e a distância fica inteira.
+- **Acessível.** A barra no topo do mapa diz "8 casas, 12 m" em texto (`aria-live`), com "Desfazer" e "Limpar". Backspace tira o último ponto e Esc limpa.
+- Regras em `lib/ruler-tool.ts`, desenho em `lib/ruler-draw.ts` e a camada em `hooks/useRulerLayer.ts`. As prévias de outras pessoas, de área e de régua, dividem o `lib/preview-store.ts`.
+
 ## Modificadores das rolagens (23 de novembro de 2026)
 
 - **Uma barra, não um campo por botão.** "Modificadores" fica no topo da aba Ações da Mesa e na ficha aberta lá, com dois campos: **No d20** (acerto, testes, salvaguardas e iniciativa) e **No dano**. É como a mesa pensa ("estou abençoado"): a mesma Bênção vale para o ataque e para a salvaguarda.
