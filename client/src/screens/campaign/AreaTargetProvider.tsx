@@ -35,11 +35,11 @@ export function AreaTargetProvider({ campaignId, children }: { campaignId: strin
     setSelections((current) => {
       const known = current[key];
       if (known && known.applied === null && sameIds(known.targetIds, targetIds)) return current;
-      return { ...current, [key]: { targetIds, applied: null } };
+      return { ...current, [key]: { targetIds, applied: null, hitIds: targetIds.length > 0 ? known?.hitIds : undefined } };
     });
   }, []);
-  const applyArea = useCallback((key: string, targetIds: string[], applied: AreaTargetApplication) => {
-    setSelections((current) => ({ ...current, [key]: { targetIds, applied } }));
+  const applyArea = useCallback((key: string, targetIds: string[], applied: AreaTargetApplication, hitIds?: readonly string[]) => {
+    setSelections((current) => ({ ...current, [key]: { targetIds, applied, hitIds } }));
   }, []);
   const channel = useMemo<AreaTargetChannel>(() => ({
     reference,

@@ -30,6 +30,8 @@ export type AreaTargetsResult = {
   targetIds: string[];
   /** How many visible eligible combatants the area hits, before the cap. */
   total: number;
+  /** Everyone hit, only when the cap left someone out: who attacks may swap them in. */
+  hitIds?: string[];
 };
 
 function isAttacker(combatant: AreaTargetCombatant, attacker: AreaTargetAttacker | undefined): boolean {
@@ -82,5 +84,6 @@ export function areaTargets({
     seen.add(combatant.id);
     hits.push(combatant.id);
   }
-  return { targetIds: hits.slice(0, Math.max(0, limit)), total: hits.length };
+  const targetIds = hits.slice(0, Math.max(0, limit));
+  return { targetIds, total: hits.length, ...(hits.length > targetIds.length ? { hitIds: hits } : {}) };
 }

@@ -134,6 +134,7 @@ test('above the limit the first ones in the given order are chosen and the total
   assert.deepEqual(areaTargets({ area: cube(15), tokens, combatants, grid, map, limit: 3 }), {
     targetIds: ['c-00', 'c-01', 'c-02'],
     total: 24,
+    hitIds: combatants.map(({ id }) => id),
   });
 });
 

@@ -650,7 +650,9 @@ que o `TokenView` do mestre traz `combatantHidden`.
   entra nem é contado; aliados entram, o próprio atacante (que o servidor
   recusa em `parseTargets`) e criaturas derrotadas ficam fora, e personagem a
   0 PV fica dentro. Acima de 20 alvos valem os 20 primeiros na ordem da
-  iniciativa, guardando o total visível para o aviso; sem grid, a seleção
+  iniciativa como padrão, guardando o total visível para o aviso e todos os
+  atingidos (`hitIds`), marcados "na área" na lista para quem ataca trocar
+  à mão; sem grid, a seleção
   continua manual. Na Mesa, o `AreaTargetProvider` (como o
   `AttackRangeProvider`) guarda a última geometria da referência desenhada
   localmente, que some do mapa em 5 s, e a seleção de alvos por atacante,

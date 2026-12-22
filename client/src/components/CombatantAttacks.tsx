@@ -29,7 +29,7 @@ function turnRefusal(turn: TurnView | null, cost: AttackCost, ownTurn: boolean):
   return spent.ok ? null : spent.error;
 }
 
-function areaControlFor({ attacks, channel, owner, scene, reference, targets, applied }: {
+function areaControlFor({ attacks, channel, owner, scene, reference, targets, applied, hitIds }: {
   attacks: Attack[];
   channel: AreaTargetChannel | null;
   owner: RangeOwner | null;
@@ -37,6 +37,7 @@ function areaControlFor({ attacks, channel, owner, scene, reference, targets, ap
   reference: AreaTargetReference | null;
   targets: TargetOption[];
   applied: AreaTargetApplication | null;
+  hitIds: readonly string[] | undefined;
 }): TargetAreaControl | undefined {
   if (!channel || !owner || !scene || !attacks.some((attack) => attack.kind === 'save')) return undefined;
   const choices = areaTemplateChoices(scene, reference);
@@ -44,6 +45,7 @@ function areaControlFor({ attacks, channel, owner, scene, reference, targets, ap
     choices: choices.map(({ id, label }) => ({ id, label })),
     gridEnabled: scene.grid.enabled,
     applied,
+    hitIds,
     onApply: (choiceId) => {
       const choice = choices.find((candidate) => candidate.id === choiceId);
       if (!choice) return;
@@ -52,7 +54,7 @@ function areaControlFor({ attacks, channel, owner, scene, reference, targets, ap
         templateName: choice.name,
         total: result.total,
         selected: result.targetIds.length,
-      });
+      }, result.hitIds);
     },
   };
 }
@@ -97,7 +99,7 @@ export function CombatantAttacks({ name, owner = null, attacks, targets, turn = 
   const ranges = useRangeToggle(owner);
   const scene = channel?.scene ?? null;
   const reference = channel?.reference ?? null;
-  const area = areaControlFor({ attacks, channel, owner, scene, reference, targets, applied: shared?.applied ?? null });
+  const area = areaControlFor({ attacks, channel, owner, scene, reference, targets, applied: shared?.applied ?? null, hitIds: shared?.hitIds });
 
   if (attacks.length === 0) {
     return <p className="m-0 text-small text-text-secondary">Sem ataques cadastrados: use os dados livres.</p>;

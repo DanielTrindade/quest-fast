@@ -5,6 +5,8 @@ import type { AreaTargetApplication, AreaTargetReference, AreaTargetScene } from
 export type AreaTargetSelection = {
   targetIds: string[];
   applied: AreaTargetApplication | null;
+  /** Everyone the last area hit, when over the cap: it outlives manual edits, to choose who stays. */
+  hitIds?: readonly string[];
 };
 
 /**
@@ -22,7 +24,7 @@ export type AreaTargetChannel = {
   /** Chosen target ids and the last area notice by attacker key; a manual edit stays and clears the notice. */
   selections: Readonly<Record<string, AreaTargetSelection>>;
   setSelection: (key: string, targetIds: string[]) => void;
-  applyArea: (key: string, targetIds: string[], applied: AreaTargetApplication) => void;
+  applyArea: (key: string, targetIds: string[], applied: AreaTargetApplication, hitIds?: readonly string[]) => void;
 };
 
 export const AreaTargetContext = createContext<AreaTargetChannel | null>(null);

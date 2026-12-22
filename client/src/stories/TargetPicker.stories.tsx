@@ -133,14 +133,15 @@ export const AcimaDeVinte: Story = {
       choices: [{ id: 'reference', label: 'Referência recente — Esfera de 9 m' }],
       gridEnabled: true,
       applied: { templateName: 'Referência recente (Esfera de 9 m)', total: 24, selected: 20 },
+      hitIds: manyTargets.slice(0, 24).map((target) => target.id),
       onApply: fn(),
     },
   },
   play: async ({ canvasElement, args }) => {
     const list = firstTheme(canvasElement);
-    await expect(list.getByText('"Referência recente (Esfera de 9 m)" atinge 24 combatentes visíveis. O limite é de 20 alvos, então os 20 primeiros pela iniciativa foram pré-selecionados.')).toBeVisible();
+    await expect(list.getByText('"Referência recente (Esfera de 9 m)" atinge 24 combatentes visíveis. O limite é de 20 alvos, então os 20 primeiros pela iniciativa foram pré-selecionados. Para trocar, desmarque um e marque outro com "na área".')).toBeVisible();
     await expect(list.getByRole('checkbox', { name: /^Goblin 20 —/ })).toBeChecked();
-    await expect(list.getByRole('checkbox', { name: /^Goblin 21 —/ })).toBeDisabled();
+    await expect(list.getByRole('checkbox', { name: /^Goblin 21 —.*na área$/ })).toBeDisabled();
     await userEvent.click(list.getByRole('checkbox', { name: /^Goblin 1 —/ }));
     await expect(args.onChange).toHaveBeenLastCalledWith(twentyIds.slice(1));
     await expect(list.getByRole('checkbox', { name: /^Goblin 21 —/ })).toBeEnabled();

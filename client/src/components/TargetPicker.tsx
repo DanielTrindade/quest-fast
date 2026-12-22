@@ -16,6 +16,8 @@ export type TargetAreaControl = {
   /** False on a map without a grid: the selection stays manual. */
   gridEnabled: boolean;
   applied: AreaTargetApplication | null;
+  /** Everyone the area hit, when over the cap: marked in the list so the player may swap targets. */
+  hitIds?: readonly string[];
   onApply: (choiceId: string) => void;
 };
 
@@ -31,7 +33,7 @@ function areaNotice({ templateName, total, selected }: AreaTargetApplication): {
   if (total === 0) return { text: `${name} não atinge nenhum combatente visível.`, warning: false };
   if (total > limit) {
     return {
-      text: `${name} atinge ${total} combatentes visíveis. O limite é de ${limit} alvos, então os ${limit} primeiros pela iniciativa foram pré-selecionados.`,
+      text: `${name} atinge ${total} combatentes visíveis. O limite é de ${limit} alvos, então os ${limit} primeiros pela iniciativa foram pré-selecionados. Para trocar, desmarque um e marque outro com "na área".`,
       warning: true,
     };
   }
@@ -86,6 +88,7 @@ export function TargetPicker({ name, targets, value, onChange, area }: {
   area?: TargetAreaControl;
 }) {
   const chosen = new Set(value);
+  const inArea = new Set(area?.hitIds);
   const limit = COMBAT_LIMITS.attackTargets;
   const atLimit = value.length >= limit;
   const toggle = (id: string, checked: boolean) => {
@@ -107,7 +110,7 @@ export function TargetPicker({ name, targets, value, onChange, area }: {
                   disabled={!chosen.has(target.id) && atLimit}
                   onChange={(event) => toggle(target.id, event.target.checked)} />
                 <span className="min-w-0 [overflow-wrap:anywhere]">
-                  <span className="text-foreground">{target.name}</span> — {stateLabel(target)}
+                  <span className="text-foreground">{target.name}</span> — {stateLabel(target)}{inArea.has(target.id) && ' · na área'}
                 </span>
               </label>
             </li>

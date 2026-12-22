@@ -203,7 +203,8 @@ aplicação explícita, e a área persistente nunca muda a seleção sozinha. Us
 só a cena e o encontro projetados para quem ataca: aliados entram, ocultos e
 sob o fog não, o atacante e criaturas derrotadas ficam fora, personagem a 0
 PV fica dentro, duplicados contam uma vez e o limite de 20 pega os primeiros
-na ordem da iniciativa com aviso do total visível; sem grid, a seleção é
+na ordem da iniciativa com aviso do total visível, e quem ataca pode trocá-los
+pelos outros marcados "na área"; sem grid, a seleção é
 manual. O servidor mantém as validações de alvo. (#196)
 
 ## Próximas etapas
