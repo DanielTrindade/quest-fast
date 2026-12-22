@@ -66,8 +66,8 @@ test('an area.preview is read with its geometry normalised, or a null area to cl
 });
 
 test('a ruler.preview is read with its points, or null points to clear it', () => {
-  assert.deepEqual(parseClientMessage('{"type":"ruler.preview","sceneId":"s1","points":[{"x":1,"y":2},{"x":3.5,"y":4}],"done":true}'), {
-    type: 'ruler.preview', sceneId: 's1', points: [{ x: 1, y: 2 }, { x: 3.5, y: 4 }], done: true,
+  assert.deepEqual(parseClientMessage('{"type":"ruler.preview","sceneId":"s1","points":[{"x":1,"y":2},{"x":3,"y":4}],"done":true}'), {
+    type: 'ruler.preview', sceneId: 's1', points: [{ x: 1, y: 2 }, { x: 3, y: 4 }], done: true,
   });
   assert.deepEqual(parseClientMessage('{"type":"ruler.preview","sceneId":"s1","points":null}'), {
     type: 'ruler.preview', sceneId: 's1', points: null, done: false,
@@ -79,15 +79,17 @@ test('a ruler.preview is read with its points, or null points to clear it', () =
     '{"type":"ruler.preview","sceneId":"s1","points":[]}',
     '{"type":"ruler.preview","sceneId":"s1","points":[{"x":1}]}',
     '{"type":"ruler.preview","sceneId":"s1","points":[{"x":1e400,"y":1}]}',
+    '{"type":"ruler.preview","sceneId":"s1","points":[{"x":0.0000012345678901234567,"y":1}]}',
     '{"type":"ruler.preview","sceneId":"s1","points":null,"done":1}',
   ]) {
     assert.equal(parseClientMessage(raw), null, raw);
   }
 });
 
-test('the longest path, at full precision, fits the message limit', () => {
-  const points = Array.from({ length: RULER_LIMITS.maxPoints }, () => ({ x: 4095.123456789012, y: 4095.123456789012 }));
+test('the longest path that is accepted fits the message limit', () => {
+  const points = Array.from({ length: RULER_LIMITS.maxPoints }, () => ({ x: -RULER_LIMITS.maxCoordinate, y: -RULER_LIMITS.maxCoordinate }));
   const raw = JSON.stringify({ type: 'ruler.preview', sceneId: '00000000-0000-4000-8000-000000000000', points, done: false });
+  assert.ok(parseClientMessage(raw), 'it is accepted');
   assert.ok(Buffer.byteLength(raw) <= INBOUND_MAX_BYTES, `${Buffer.byteLength(raw)} bytes`);
 });
 

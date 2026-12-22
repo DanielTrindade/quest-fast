@@ -630,7 +630,8 @@ que o `TokenView` do mestre traz `combatantHidden`.
   referência (`ruler.preview` do cliente, `ruler.previewing` para a mesa),
   nunca gravada e só na cena aberta. O servidor repassa os pontos a todos,
   menos a régua do mestre com algum ponto sob o fog, que não chega ao jogador
-  (`isRulerVisible`); limpar só avisa quem podia ver o último caminho.
+  (`isRulerVisible`); limpar só avisa quem podia ver o último caminho quando
+  ele foi enviado, na mesma cena, e não quem o fog de agora deixaria ver.
 
 ```mermaid
 sequenceDiagram

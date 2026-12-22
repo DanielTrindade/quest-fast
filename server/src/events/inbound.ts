@@ -1,13 +1,13 @@
 import type { WebSocket } from 'ws';
 import type { Db } from '@quest-fast/db';
 import { isArchived } from '../campaigns/archive-gate.ts';
-import { clampToMap, readRulerPoints, validateAreaGeometry, type ClientSocketMessage, type RulerPoint } from '@quest-fast/shared';
+import { clampToMap, readRulerPoints, validateAreaGeometry, type ClientSocketMessage } from '@quest-fast/shared';
 import type { TokenLocks } from '../scenes/locks.ts';
 import { previewAudience } from '../scenes/preview.ts';
 import { movingAudience } from '../scenes/tokens.ts';
 import type { EventHub, Viewer } from './hub.ts';
 
-/** Largest message a client may send; a `token.move` is well under 100 bytes, an `area.preview` under 300, the longest `ruler.preview` under 1000. */
+/** Largest message a client may send; a `token.move` is well under 100 bytes, an `area.preview` under 300, the longest `ruler.preview` under 600. */
 export const INBOUND_MAX_BYTES = 1024;
 
 /** Messages a socket may send per second; the rest of the second is dropped. */
@@ -79,7 +79,7 @@ export function receiveFrom(
   const allowed = createRateLimit();
   // Where this socket's reference area last was: a clear goes to whoever could see it there.
   const preview: PreviewState = { last: null };
-  // And where its ruler last was, for the same reason.
+  // And who its last ruler was sent to: only they are told it was cleared.
   const ruler: RulerState = { last: null };
   return (data: Buffer | ArrayBuffer | Buffer[], isBinary: boolean) => {
     if (isBinary || !allowed()) return;
@@ -148,12 +148,14 @@ function relayPreview(
   );
 }
 
-type RulerState = { last: RulerPoint[] | null };
+/** The last path relayed: its scene, its author's name and who could see it then. */
+type RulerState = { last: { sceneId: string; name: string; canSee: (viewer: Viewer) => boolean } | null };
 
 /**
- * Relays the ruler's path as `relayPreview` does a reference area: the fog is
- * checked on every point that goes out, and a clear goes only to whoever
- * could see the path where it last was.
+ * Relays the ruler's path to whoever may see it, the sender excepted, with
+ * the fog checked on every point that goes out. A clear goes to whoever could
+ * see the last path when it went out, on its scene: asking today's fog, or
+ * another scene's, would tell a player of a ruler they never got.
  */
 function relayRuler(
   deps: { db: Db; hub: EventHub },
@@ -161,16 +163,24 @@ function relayRuler(
   message: Extract<ClientSocketMessage, { type: 'ruler.preview' }>,
   state: RulerState,
 ) {
-  if (!message.points && !state.last) return;
-  const audience = previewAudience(deps.db, connection, message.sceneId);
+  const { sceneId, done } = message;
+  const publish = (points: typeof message.points, { name, canSee }: NonNullable<RulerState['last']>) =>
+    deps.hub.publishRulerPreview(
+      connection.campaignId,
+      { sceneId, by: { userId: connection.userId, name }, points, done, ts: Date.now() },
+      canSee,
+      connection.socket,
+    );
+  if (!message.points) {
+    const { last } = state;
+    if (last?.sceneId !== sceneId) return;
+    state.last = null;
+    publish(null, last);
+    return;
+  }
+  const audience = previewAudience(deps.db, connection, sceneId);
   if (!audience) return;
-  const points = message.points?.map(({ x, y }) => clampToMap(x, y, audience.map.width, audience.map.height)) ?? null;
-  const at = points ?? state.last!;
-  state.last = points;
-  deps.hub.publishRulerPreview(
-    connection.campaignId,
-    { sceneId: message.sceneId, by: { userId: connection.userId, name: audience.name }, points, done: message.done, ts: Date.now() },
-    audience.canSeeRuler(at),
-    connection.socket,
-  );
+  const points = message.points.map(({ x, y }) => clampToMap(x, y, audience.map.width, audience.map.height));
+  state.last = { sceneId, name: audience.name, canSee: audience.canSeeRuler(points) };
+  publish(points, state.last);
 }

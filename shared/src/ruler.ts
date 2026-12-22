@@ -8,11 +8,16 @@ import { isRevealed, type SceneFog } from './fog.ts';
 import { SQUARE_METERS, squaresBetween, type SquareGrid } from './turn.ts';
 
 export const RULER_LIMITS = {
-  /** Corners included. Every coordinate at full precision still fits the socket's message limit. */
+  /** Ends and corners. */
   maxPoints: 16,
+  /**
+   * Coordinates travel as whole pixels up to this, either side of 0: past any
+   * map, and short enough for the longest path to fit the socket's 1 KB.
+   */
+  maxCoordinate: 99_999,
 } as const;
 
-/** A point of the ruler's path, in map pixels. */
+/** A point of the ruler's path, in whole map pixels. */
 export type RulerPoint = { x: number; y: number };
 
 /** The length of the whole path: each stretch is counted on its own, and they add up. */
@@ -22,14 +27,18 @@ export function measureRuler(points: readonly RulerPoint[], grid: SquareGrid): {
   return { squares, meters: squares * SQUARE_METERS };
 }
 
-/** Reads a path that came over the socket: from 1 to `maxPoints` finite points; null for anything else. */
+function isCoordinate(value: unknown): value is number {
+  return Number.isInteger(value) && Math.abs(value as number) <= RULER_LIMITS.maxCoordinate;
+}
+
+/** Reads a path that came over the socket: from 1 to `maxPoints` points in whole pixels; null for anything else. */
 export function readRulerPoints(value: unknown): RulerPoint[] | null {
   if (!Array.isArray(value) || value.length < 1 || value.length > RULER_LIMITS.maxPoints) return null;
   const points: RulerPoint[] = [];
   for (const point of value as unknown[]) {
     if (typeof point !== 'object' || point === null) return null;
     const { x, y } = point as Record<string, unknown>;
-    if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+    if (!isCoordinate(x) || !isCoordinate(y)) return null;
     points.push({ x, y });
   }
   return points;

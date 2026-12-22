@@ -32,12 +32,12 @@ test('the squares are the grid\'s, offset included', () => {
 });
 
 test('a path is read with only its coordinates, and refused when malformed', () => {
-  assert.deepEqual(readRulerPoints([{ x: 1, y: 2.5, name: 'x' }]), [{ x: 1, y: 2.5 }]);
+  assert.deepEqual(readRulerPoints([{ x: -1, y: 2, name: 'x' }]), [{ x: -1, y: 2 }]);
   const longest = Array.from({ length: RULER_LIMITS.maxPoints }, (_, index) => ({ x: index, y: 0 }));
   assert.equal(readRulerPoints(longest)?.length, RULER_LIMITS.maxPoints);
   for (const value of [
     undefined, null, {}, 'x', [], [...longest, { x: 0, y: 0 }], [null], [[1, 2]], [{ x: 1 }], [{ x: '1', y: 2 }],
-    [{ x: 1, y: Number.POSITIVE_INFINITY }], [{ x: 1, y: 2 }, { x: Number.NaN, y: 2 }],
+    [{ x: 1.5, y: 2 }], [{ x: 1, y: RULER_LIMITS.maxCoordinate + 1 }], [{ x: 1, y: Number.POSITIVE_INFINITY }], [{ x: 1, y: 2 }, { x: Number.NaN, y: 2 }],
   ]) {
     assert.equal(readRulerPoints(value), null, JSON.stringify(value));
   }

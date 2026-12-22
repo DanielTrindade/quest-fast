@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type WebSocket from 'ws';
-import type { SceneResponse, SceneView, SocketMessage } from '@quest-fast/shared';
+import { RULER_LIMITS, type SceneResponse, type SceneView, type SocketMessage } from '@quest-fast/shared';
 import { body, createTestServer, signIn, testImageBytes } from '../testing.ts';
 import { PROFILES, connect, send, setup, until, type Setup } from '../combat/test-setup.ts';
 
@@ -195,5 +195,69 @@ test('the master\'s ruler with any point under the fog never reaches a player, n
     const toMaster = rulers(lia);
     rafael.send(ruler(opened.id, [lit, dark]));
     await until(() => toMaster.length === 1);
+  });
+});
+
+test('revealing the fog, or opening another scene, never tells a player of the clear of a ruler they did not get', async () => {
+  await withSockets(async (s, { lia, rafael }) => {
+    const { scene: other } = await scene(s, false);
+    const { scene: dark, path } = await scene(s);
+    await send(s.master, path, 'PATCH', { fogEnabled: true });
+    const toPlayer = rulers(rafael);
+    // The socket and the REST routes do not wait for each other: the pong says what came before it was read.
+    const read = () => new Promise((resolve) => {
+      lia.once('pong', resolve);
+      lia.ping();
+    });
+    // An area the player does see, sent after the clear: once it arrives, a leaked clear would have too.
+    const handled = previews(rafael);
+    const settle = async (sceneId: string) => {
+      const before = handled.length;
+      lia.send(JSON.stringify({ type: 'area.preview', sceneId, area: sphere(10, 10), done: false }));
+      await until(() => handled.length > before);
+    };
+
+    lia.send(ruler(dark.id, [{ x: 100, y: 100 }]));
+    await read();
+    await send(s.master, `${path}/fog`, 'POST', { mode: 'reveal', shape: { kind: 'all' } });
+    lia.send(ruler(dark.id, null));
+    await settle(dark.id);
+    assert.equal(toPlayer.length, 0, 'revealed after');
+
+    await send(s.master, `${path}/fog`, 'POST', { mode: 'hide', shape: { kind: 'all' } });
+    lia.send(ruler(dark.id, [{ x: 100, y: 100 }]));
+    await read();
+    await send(s.master, `${s.root}/scenes/active`, 'PUT', { sceneId: other.id });
+    lia.send(ruler(other.id, null));
+    await settle(other.id);
+    assert.equal(toPlayer.length, 0, 'on another scene');
+  });
+});
+
+test('hiding a ruler\'s place after it was seen still lets its clear through', async () => {
+  await withSockets(async (s, { lia, rafael }) => {
+    const { scene: opened, path } = await scene(s);
+    await send(s.master, path, 'PATCH', { fogEnabled: true });
+    await send(s.master, `${path}/fog`, 'POST', { mode: 'reveal', shape: { kind: 'all' } });
+    const toPlayer = rulers(rafael);
+    lia.send(ruler(opened.id, [{ x: 100, y: 100 }], true));
+    await until(() => toPlayer.length === 1);
+    await send(s.master, `${path}/fog`, 'POST', { mode: 'hide', shape: { kind: 'all' } });
+    lia.send(ruler(opened.id, null));
+    await until(() => toPlayer.length === 2);
+    assert.equal(toPlayer[1]!.points, null);
+  });
+});
+
+test('the longest path is delivered, and the socket stays open', async () => {
+  await withSockets(async (s, { lia, rafael }) => {
+    const { scene: opened } = await scene(s);
+    const toMaster = rulers(lia);
+    const far = RULER_LIMITS.maxCoordinate;
+    rafael.send(ruler(opened.id, Array.from({ length: RULER_LIMITS.maxPoints }, () => ({ x: -far, y: -far }))));
+    await until(() => toMaster.length === 1);
+    assert.equal(toMaster[0]!.points?.length, RULER_LIMITS.maxPoints);
+    rafael.send(ruler(opened.id, null));
+    await until(() => toMaster.length === 2);
   });
 });
