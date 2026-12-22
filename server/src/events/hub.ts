@@ -66,7 +66,7 @@ export type EventHub = {
     preview: Omit<Extract<SocketMessage, { type: 'area.previewing' }>, 'type'>,
     canSee: (receiver: Receiver) => boolean,
     except?: WebSocket,
-  ): Set<WebSocket>;
+  ): WeakSet<WebSocket>;
   /**
    * Relays the ruler's path someone measures to each connection that `canSee`
    * it, but the one that sent it. Never saved. Returns who it went to.
@@ -76,7 +76,7 @@ export type EventHub = {
     preview: Omit<Extract<SocketMessage, { type: 'ruler.previewing' }>, 'type'>,
     canSee: (receiver: Receiver) => boolean,
     except?: WebSocket,
-  ): Set<WebSocket>;
+  ): WeakSet<WebSocket>;
   /** Sends `chat.message` to the whole room: every member reads the same chat. */
   publishChat(campaignId: string, message: ChatMessageView): void;
   /** Sends `chat.removed` to the whole room; the removed text is never sent again. */
@@ -97,9 +97,12 @@ export function createEventHub(): EventHub {
   const rooms = new Map<string, Set<WebSocket>>();
   const connections = new WeakMap<WebSocket, Connection>();
 
-  /** Sends each connection its message, if it has one; returns the sockets that got theirs. */
+  /**
+   * Sends each connection its message, if it has one; returns the sockets that got
+   * theirs, held weakly: whoever keeps the answer never keeps a closed connection alive.
+   */
   function send(campaignId: string, message: (connection: Connection) => SocketMessage | null, except?: WebSocket) {
-    const sent = new Set<WebSocket>();
+    const sent = new WeakSet<WebSocket>();
     for (const socket of rooms.get(campaignId) ?? []) {
       if (socket === except) continue;
       const connection = connections.get(socket);

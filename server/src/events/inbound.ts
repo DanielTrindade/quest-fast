@@ -117,7 +117,7 @@ export function receiveFrom(
  * who could see it: a clear judged anew, by today's fog or for someone who
  * joined since, would tell of a drawing they never got.
  */
-type DrawnState = { last: { sceneId: string; sentTo: ReadonlySet<WebSocket> } | null };
+type DrawnState = { last: { sceneId: string; sentTo: WeakSet<WebSocket> } | null };
 
 /**
  * Relays a reference area to whoever may see it, the sender excepted, with
