@@ -606,6 +606,8 @@ try {
 
   // 19) O mestre aplica o dano: os jogadores acompanham a saúde do goblin
   //     (os PV de um monstro são da mesa desde a #111), nunca a CA.
+  const goblinHp = () => db.prepare("SELECT hp_current AS current, hp_max AS max FROM combatants WHERE encounter_id = ? AND name = 'Goblin 2'").get(encounter.id);
+  const hpBefore = goblinHp();
   await master.page.getByRole('button', { name: 'Aplicar o dano em Goblin 2' }).click();
   await master.page.getByRole('button', { name: 'Aplicar o dano em Goblin 2' }).waitFor({ state: 'detached', timeout: 10000 });
   // The card whose name is exactly this one: other cards mention it in their target lists.
@@ -614,17 +616,22 @@ try {
       (wanted) => [...document.querySelectorAll('[aria-label="Ordem de iniciativa"] > li')].find((row) => row.querySelector('p')?.textContent === wanted)?.innerText ?? '',
       name,
     );
+  const cardHp = (page, name) =>
+    page.evaluate((wanted) => {
+      const row = [...document.querySelectorAll('[aria-label="Ordem de iniciativa"] > li')].find((li) => li.querySelector('p')?.textContent === wanted);
+      const term = [...(row?.querySelectorAll('dt') ?? [])].find((dt) => dt.textContent === 'PV');
+      return term?.nextElementSibling?.textContent ?? null;
+    }, name);
+  const hpAfter = goblinHp();
+  if (hpAfter.current >= hpBefore.current) throw new Error(`o dano aplicado não baixou os PV do goblin (${hpBefore.current} → ${hpAfter.current})`);
   for (const [who, page] of [['Rafael', rafael.page], ['Ana', ana.page]]) {
-    await page.waitForFunction(
-      () => {
-        const row = [...document.querySelectorAll('[aria-label="Ordem de iniciativa"] > li')].find((li) => li.querySelector('p')?.textContent === 'Goblin 2');
-        return row && /Ferido|Muito ferido|Derrotado/.test(row.innerText);
-      },
-      null,
-      { timeout: 10000 },
-    ).catch(() => {
-      throw new Error(`${who} não viu a faixa de saúde do goblin mudar`);
-    });
+    // The queue shows the numbers, not the health band, to whoever receives them.
+    await until(
+      () => cardHp(page, 'Goblin 2'),
+      (shown) => shown === `${hpAfter.current}/${hpAfter.max}`,
+      `${who} não viu os PV do goblin caírem de ${hpBefore.current} para ${hpAfter.current}`,
+    );
+    if (hpAfter.current === 0 && !/Derrotado/.test(await cardText(page, 'Goblin 2'))) throw new Error(`${who} não vê o goblin derrotado`);
     if (/15/.test(await cardText(page, 'Goblin 2'))) throw new Error(`${who} vê a CA do goblin`);
   }
   ok('o dano aplicado pelo mestre chega aos jogadores, sem a CA do goblin');
