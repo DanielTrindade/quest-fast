@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AREA_LIMITS, RULER_LIMITS } from '@quest-fast/shared';
+import { AREA_LIMITS, RULER_LIMITS, readRulerPoints } from '@quest-fast/shared';
 import { describeRuler, extendRuler, rulerPoint, samePath } from '../src/lib/ruler-tool.ts';
 import { createRulerPreviewStore } from '../src/lib/ruler-preview.ts';
 
@@ -11,6 +11,13 @@ test('a point rests on the centre of its square, whether or not tokens snap', ()
   assert.deepEqual(rulerPoint({ x: 61, y: 3 }, grid, map), { x: 85, y: 25 });
   assert.deepEqual(rulerPoint({ x: 61, y: 3 }, { ...grid, enabled: false }, map), { x: 61, y: 3 });
   assert.deepEqual(rulerPoint({ x: 900, y: -50 }, { ...grid, enabled: false }, map), { x: 600, y: 0 });
+});
+
+test('a point is in whole pixels, as the socket takes it, and stays in its square', () => {
+  const uneven = { ...grid, cellSize: 62.5, offsetX: 0 };
+  const point = rulerPoint({ x: 70, y: 70 }, uneven, map);
+  assert.deepEqual(point, { x: 94, y: 94 });
+  assert.ok(readRulerPoints([point, rulerPoint({ x: 10.4, y: 20.6 }, { ...grid, enabled: false }, map)]));
 });
 
 test('in a square the edge cuts, the point stays on the map', () => {
