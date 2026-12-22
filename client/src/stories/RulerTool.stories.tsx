@@ -44,6 +44,14 @@ export const MestreComFog: Story = {
   args: { measuring: true, fogged: true },
 };
 
+export const CenaFechada: Story = {
+  name: 'Na mão, cena fechada para a mesa',
+  args: { measuring: true, shared: false, fogged: true },
+  play: async ({ canvasElement }) => {
+    await expect(firstTheme(canvasElement).getByText(/só você vê/)).toBeInTheDocument();
+  },
+};
+
 export const BarraNoLimite: Story = {
   name: 'Barra: no limite de pontos',
   render: () => <RulerBar label="128 casas, 192 m" points={RULER_LIMITS.maxPoints} full onUndo={fn()} onClear={fn()} />,

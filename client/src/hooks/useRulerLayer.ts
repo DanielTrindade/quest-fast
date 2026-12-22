@@ -43,11 +43,15 @@ export function useRulerLayer(options: {
   requestDraw: () => void;
   themedRef: RefObject<Element | null>;
 }): { overlay: MapOverlay; progress: RulerProgress | null; undo: () => void; clear: () => void; onKeyDown: (key: string) => boolean } {
-  const { measuring, sceneId, previews, requestDraw, themedRef } = options;
+  const { measuring, sceneId, grid, previews, requestDraw, themedRef } = options;
   const latest = useRef(options);
   useEffect(() => {
     latest.current = options;
   });
+
+  // Another grid counts anew the paths on the map, ours and the others'. The
+  // canvas draws on its own when its grid changes, but a draft holds that one still.
+  useEffect(() => requestDraw(), [grid, requestDraw]);
 
   /** The path on the map now, the corners the drag extends, and the path as it was before the press. */
   const path = useRef(NO_POINTS);
@@ -58,23 +62,20 @@ export function useRulerLayer(options: {
   const heartbeat = useRef(0);
   const expiry = useRef(0);
 
-  const [progress, setProgress] = useState<RulerProgress | null>(null);
+  /** The path the bar speaks of; its label is counted as it renders, so a grid saved meanwhile shows at once. */
+  const [barPath, setBarPath] = useState(NO_POINTS);
   // Put away, or on another scene, the measure goes (the effect below clears
   // the path), and the bar with it.
   const toolKey = measuring ? `measuring:${sceneId}` : '';
   const [measuredFor, setMeasuredFor] = useState(toolKey);
   if (measuredFor !== toolKey) {
     setMeasuredFor(toolKey);
-    setProgress(null);
+    setBarPath(NO_POINTS);
   }
 
   const show = useCallback((points: readonly RulerPoint[]) => {
     path.current = points;
-    const next = points.length === 0 ? null : {
-      label: describeRuler(points, latest.current.grid), points: points.length, full: points.length >= RULER_LIMITS.maxPoints,
-    };
-    // Most moves stay in one square: the bar renders only when it says something else.
-    setProgress((current) => (current?.label === next?.label && current?.points === next?.points ? current : next));
+    setBarPath(points);
     requestDraw();
   }, [requestDraw]);
 
@@ -191,5 +192,8 @@ export function useRulerLayer(options: {
     return true;
   }, [clear, undo]);
 
-  return { overlay, progress: measuring ? progress : null, undo, clear, onKeyDown };
+  const progress = measuring && barPath.length > 0
+    ? { label: describeRuler(barPath, grid), points: barPath.length, full: barPath.length >= RULER_LIMITS.maxPoints }
+    : null;
+  return { overlay, progress, undo, clear, onKeyDown };
 }

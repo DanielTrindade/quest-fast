@@ -6,6 +6,7 @@ import { campaignSocketUrl, openCampaignSocket, type CampaignSocket, type Socket
 import { chatKey, mergeChatMessage, removeChatMessage } from '../lib/chat-cache';
 import { mergeEncounter, removeEncounter } from '../lib/combat-cache';
 import { mergeFeedEvent } from '../lib/feed-cache';
+import { createRulerPreviewStore, type RulerPreviewSource } from '../lib/ruler-preview';
 import { closeScene, mergeScene, scenesKey } from '../lib/scene-cache';
 import { createMotionStore, type TokenMotionSource } from '../lib/token-motion';
 import { worldEntryKey, worldKey } from '../lib/world-cache';
@@ -33,9 +34,13 @@ export type CampaignChannel = {
   motion: TokenMotionSource;
   /** The reference areas others are drawing (#113). */
   previews: AreaPreviewSource;
+  /** The paths others are measuring with the ruler (#193). */
+  rulers: RulerPreviewSource;
 };
 
-const offline: CampaignChannel = { send: () => false, motion: createMotionStore(), previews: createAreaPreviewStore() };
+const offline: CampaignChannel = {
+  send: () => false, motion: createMotionStore(), previews: createAreaPreviewStore(), rulers: createRulerPreviewStore(),
+};
 
 export const CampaignSocketChannel = createContext<CampaignChannel>(offline);
 
@@ -66,11 +71,16 @@ export function useCampaignSocket(campaignId: string, enabled: boolean): { statu
     void campaignId;
     return createAreaPreviewStore();
   }, [campaignId]);
+  const rulers = useMemo(() => {
+    void campaignId;
+    return createRulerPreviewStore();
+  }, [campaignId]);
   const channel = useMemo<CampaignChannel>(() => ({
     send: (message) => socket.current?.send(message) ?? false,
     motion,
     previews,
-  }), [motion, previews]);
+    rulers,
+  }), [motion, previews, rulers]);
 
   useEffect(() => {
     if (!enabled) return undefined;
@@ -79,8 +89,9 @@ export function useCampaignSocket(campaignId: string, enabled: boolean): { statu
         // Drags others were making stop where the scene says: no more moves arrive.
         if (next === 'disconnected') {
           motion.reset();
-          // No clear will arrive for the areas others were drawing.
+          // No clear will arrive for the areas others were drawing, nor for their rulers.
           previews.reset();
+          rulers.reset();
         }
         setStatus(next);
       },
@@ -118,6 +129,7 @@ export function useCampaignSocket(campaignId: string, enabled: boolean): { statu
         } else if (message.type === 'scene.closed') closeScene(queryClient, campaignId, message.sceneId);
         else if (message.type === 'token.moving') motion.push(message, performance.now());
         else if (message.type === 'area.previewing') previews.push(message, performance.now());
+        else if (message.type === 'ruler.previewing') rulers.push(message, performance.now());
         else if (message.type === 'chat.message') mergeChatMessage(queryClient, campaignId, message.message);
         else if (message.type === 'chat.removed') removeChatMessage(queryClient, campaignId, message.messageId);
         else if (message.type === 'characters.changed') {
@@ -142,7 +154,7 @@ export function useCampaignSocket(campaignId: string, enabled: boolean): { statu
       socket.current = null;
       opened.close();
     };
-  }, [campaignId, enabled, queryClient, motion, previews]);
+  }, [campaignId, enabled, queryClient, motion, previews, rulers]);
 
   // While the campaign is still loading the screens show "connecting"; when it
   // failed, the error replaces them and the status is never read.
