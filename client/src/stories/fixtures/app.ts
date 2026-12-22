@@ -520,7 +520,14 @@ export function respond(state: DataState, role: Role, method: string, path: stri
   if (pathname === base) {
     const campaign = data.campaigns.find((item) => item.id === CAMPAIGN_ID);
     if (!campaign) return notFound;
-    return { status: 200, body: { id: campaign.id, name: campaign.name, description: campaign.description, role, ...(master ? { inviteCode: data.inviteCode } : {}) } };
+    return {
+      status: 200,
+      body: {
+        id: campaign.id, name: campaign.name, description: campaign.description, role, archivedAt: null,
+        nextSessionAt: state === 'empty' ? null : '2026-11-14T22:00:00.000Z',
+        ...(master ? { inviteCode: data.inviteCode } : {}),
+      },
+    };
   }
   if (pathname === `${base}/bans`) return master ? { status: 200, body: { bans: [] } } : notFound;
   if (pathname === `${base}/members`) return { status: 200, body: { members: data.members } };

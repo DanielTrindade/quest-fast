@@ -14,6 +14,24 @@ export function formatDate(iso: string): string {
   return `${parts.day} ${parts.month} ${parts.year}`;
 }
 
+const DATE_TIME_PARTS = new Intl.DateTimeFormat('pt-BR', {
+  weekday: 'long',
+  day: '2-digit',
+  month: 'long',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/** A scheduled instant in the viewer's own time zone: "domingo, 13 de dezembro de 2026 às 19:00". */
+export function formatDateTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  const parts = Object.fromEntries(DATE_TIME_PARTS.formatToParts(date).map((part) => [part.type, part.value]));
+  return `${parts.weekday}, ${parts.day} de ${parts.month} de ${parts.year} às ${parts.hour}:${parts.minute}`;
+}
+
 const TIME_PARTS = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 function dayKey(date: Date) {

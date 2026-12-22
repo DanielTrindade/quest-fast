@@ -414,6 +414,7 @@ export type {
   CampaignArchivePayload,
   CampaignArchiveResponse,
   CampaignArchiveSessionEvent,
+  NextSessionResponse,
   CastSpellRequest,
   CastSpellResponse,
   ActiveSceneRequest,
@@ -532,3 +533,23 @@ export {
   type OnboardingState,
 } from './onboarding.ts';
 export type { OnboardingResponse } from './api.ts';
+export {
+  formatDateTimeInTimeZone,
+  formatTimeInTimeZone,
+  isValidTimeZone,
+  localDateInTimeZone,
+  parseIsoInstant,
+  parseNextSessionAt,
+  type ParsedNextSession,
+} from './session.ts';
+export {
+  SESSION_SUMMARY_LIMITS,
+  buildSessionSummary,
+  escapeMarkdown,
+  parseSummaryDraftInput,
+  type SessionSummaryDraft,
+  type SummaryDraftFieldErrors,
+  type SummaryDraftInfo,
+  type SummaryDraftInput,
+  type SummaryDraftResponse,
+} from './session-summary.ts';

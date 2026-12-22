@@ -46,12 +46,17 @@ export type CampaignDetail = {
   inviteCode?: string;
   /** When the master archived it; null while it is open. An archived campaign is read-only. */
   archivedAt: string | null;
+  /** The next session as a UTC ISO instant; each viewer formats it in their own time zone. */
+  nextSessionAt: string | null;
 };
 
 export type CreatedCampaign = CampaignDetail & { inviteCode: string };
 
 /** The answer to archiving or reopening: the state the campaign is in now. */
 export type CampaignArchiveResponse = { archivedAt: string | null };
+
+/** The master sets, changes or clears the next session with `nextSessionAt: null`. */
+export type NextSessionResponse = { nextSessionAt: string | null };
 
 export type CampaignJoin = {
   id: string;
@@ -557,7 +562,7 @@ export type SocketMessage =
    * what each one may read.
    */
   | { type: 'world.changed' }
-  /** The campaign was archived or reopened: a hint with no data, the client reads the campaign again. */
+  /** The campaign was archived, reopened or had its next session changed: a hint with no data, the client reads the campaign again. */
   | { type: 'campaign.changed' };
 
 /**

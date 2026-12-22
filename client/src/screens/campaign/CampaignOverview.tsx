@@ -15,6 +15,7 @@ import { CampaignPage } from './CampaignPage';
 import { CharacterSheetDialog } from './CharacterSheetDialog';
 import { useCampaignScreen } from './campaign-screen';
 import { OnboardingTrail } from '../Onboarding';
+import { SessionSection } from './SessionSection';
 import { useInviteDialog } from './useInviteDialog';
 
 function Retry({ message, retrying, onRetry }: { message: string; retrying: boolean; onRetry: () => void }) {
@@ -145,8 +146,8 @@ function PartySection({ campaignId }: { campaignId: string }) {
 }
 
 /**
- * Where a campaign opens: whether a fight is running, the map open for the
- * table, then the group. The session summary arrives in a later step.
+ * Where a campaign opens: the next session and its shortcuts, whether a fight
+ * is running, the map open for the table, then the group.
  */
 export function CampaignOverview({ campaignId }: { campaignId: string }) {
   const { campaign, isMaster } = useCampaignScreen(campaignId);
@@ -156,6 +157,7 @@ export function CampaignOverview({ campaignId }: { campaignId: string }) {
     <CampaignPage campaign={campaign} actions={invite.button}>
       <div className="grid gap-8">
         <OnboardingTrail campaignId={campaignId} />
+        <SessionSection campaignId={campaignId} />
         <TableStatus campaignId={campaignId} />
         <OverviewMap campaignId={campaignId} isMaster={isMaster} />
         <PartySection campaignId={campaignId} />

@@ -7,7 +7,7 @@ import {
   type RouterHistory,
 } from '@tanstack/react-router';
 import type { QueryClient } from '@tanstack/react-query';
-import { safeReturnPath } from '@quest-fast/shared';
+import { isWorldEntryType, safeReturnPath, type WorldEntryType } from '@quest-fast/shared';
 import { Toaster } from './components/Toast';
 import { ApiError, api } from './lib/api';
 import { AccountBar } from './screens/AccountBar';
@@ -167,9 +167,15 @@ const campaignPrepRoute = createRoute({
 const campaignWorldRoute = createRoute({
   getParentRoute: () => campaignRoute,
   path: 'world',
+  validateSearch: (search: Record<string, unknown>): { type?: WorldEntryType; entry?: string; new?: 'journal' } => ({
+    ...(isWorldEntryType(search.type) ? { type: search.type } : {}),
+    ...(typeof search.entry === 'string' && search.entry ? { entry: search.entry } : {}),
+    ...(search.new === 'journal' ? { new: 'journal' as const } : {}),
+  }),
   component: function CampaignWorldScreen() {
     const { campaignId } = campaignRoute.useParams();
-    return <CampaignWorld campaignId={campaignId} />;
+    const search = campaignWorldRoute.useSearch();
+    return <CampaignWorld campaignId={campaignId} initialType={search.type} initialEntryId={search.entry} createJournal={search.new === 'journal'} />;
   },
 });
 

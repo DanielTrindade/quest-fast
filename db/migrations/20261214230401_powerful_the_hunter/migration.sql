@@ -1,0 +1,1 @@
+ALTER TABLE `campaigns` ADD `next_session_at` integer;

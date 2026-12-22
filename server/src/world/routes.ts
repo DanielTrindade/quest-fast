@@ -1,14 +1,19 @@
 import { randomUUID } from 'node:crypto';
-import { and, count, eq, inArray } from 'drizzle-orm';
+import { and, asc, count, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
-import { assets, campaignMembers, worldEntries, worldEntryViewers, type Db, type WorldEntryRow } from '@quest-fast/db';
+import { assets, campaignMembers, sessionEvents, users, worldEntries, worldEntryViewers, type Db, type WorldEntryRow } from '@quest-fast/db';
 import {
+  SESSION_SUMMARY_LIMITS,
   WORLD_LIMITS,
+  buildSessionSummary,
   compareWorldEntries,
+  parseSummaryDraftInput,
   parseWorldEntry,
   patchWorldEntry,
   toEntrySummary,
   toEntryView,
+  type SessionEvent,
+  type SummaryDraftResponse,
   type WorldEntryFieldErrors,
   type WorldEntryInput,
   type WorldEntryRecord,
@@ -17,6 +22,7 @@ import {
 } from '@quest-fast/shared';
 import type { AssetStore } from '../assets/store.ts';
 import type { Context } from '../context.ts';
+import { redactEvent } from '../events/redact.ts';
 import { requireAuth, requireCampaignRole } from '../middleware.ts';
 
 const NOT_FOUND = 'Entrada não encontrada.';
@@ -73,6 +79,69 @@ function loadRecord(db: Db, store: AssetStore, campaignId: string, entryId: stri
   return toRecord(store, row, viewersOf(db, [row.id]).get(row.id) ?? []);
 }
 
+function visibleSummaryEvents(db: Db, campaignId: string, period: { from: string; to: string }): { events: SessionEvent[]; totalEvents: number } {
+  const where = and(
+    eq(sessionEvents.campaignId, campaignId),
+    gte(sessionEvents.createdAt, new Date(period.from)),
+    lte(sessionEvents.createdAt, new Date(period.to)),
+    eq(sessionEvents.secret, false),
+  );
+  const batchSize = SESSION_SUMMARY_LIMITS.maxEvents + 1;
+  const events: SessionEvent[] = [];
+  let offset = 0;
+  let truncatedRead = false;
+  // Hidden events are dropped after reading, so a full batch may need another page.
+  while (!truncatedRead) {
+    const rows = db
+      .select({ event: sessionEvents, userName: users.name })
+      .from(sessionEvents)
+      .innerJoin(users, eq(users.id, sessionEvents.userId))
+      .where(where)
+      .orderBy(asc(sessionEvents.createdAt), asc(sql`${sessionEvents}.rowid`))
+      .limit(batchSize)
+      .offset(offset)
+      .all();
+    if (rows.length === 0) break;
+    offset += rows.length;
+    for (const { event, userName } of rows) {
+      const stored = {
+        id: event.id,
+        campaignId: event.campaignId,
+        userId: event.userId,
+        userName,
+        type: event.type,
+        secret: event.secret,
+        payload: event.payload,
+        createdAt: event.createdAt.toISOString(),
+      } as SessionEvent;
+      const redacted = redactEvent(stored, 'player');
+      if (!redacted) continue;
+      events.push(redacted);
+      if (events.length > SESSION_SUMMARY_LIMITS.maxEvents) {
+        truncatedRead = true;
+        break;
+      }
+    }
+    if (truncatedRead || rows.length < batchSize) break;
+  }
+  if (!truncatedRead) return { events, totalEvents: events.length };
+  // Same rule as `redactEvent`: an area attack that only reached hidden targets tells nothing to the table.
+  const total = db
+    .select({ total: count() })
+    .from(sessionEvents)
+    .where(and(where, sql`not (
+      ${sessionEvents.type} = 'roll'
+      and coalesce(json_extract(${sessionEvents.payload}, '$.rollKind'), '') = 'attack'
+      and coalesce(json_type(${sessionEvents.payload}, '$.targets'), '') = 'array'
+      and not exists (
+        select 1 from json_each(${sessionEvents.payload}, '$.targets') as target
+        where coalesce(json_extract(target.value, '$.hidden'), 0) = 0
+      )
+    )`))
+    .get()!.total;
+  return { events, totalEvents: Math.max(total, events.length) };
+}
+
 /**
  * What the database cannot check alone: the viewers are players of this
  * campaign (never the master) and the image is an asset of this campaign.
@@ -101,8 +170,9 @@ function campaignErrors(db: Db, campaignId: string, entry: WorldEntryInput): Wor
 }
 
 /** The first message names the problem for the API; `fields` lets the form place each one. */
-function invalid(errors: WorldEntryFieldErrors) {
-  return { error: Object.values(errors)[0] ?? 'Entrada inválida.', fields: errors };
+function invalid<E extends object>(errors: E) {
+  const first = Object.values(errors).find((message): message is string => typeof message === 'string');
+  return { error: first ?? 'Entrada inválida.', fields: errors };
 }
 
 function columns(entry: WorldEntryInput) {
@@ -156,6 +226,57 @@ export function worldRoutes() {
       .filter((entry): entry is WorldEntrySummary => entry !== null)
       .sort(compareWorldEntries);
     return c.json({ entries });
+  });
+
+  routes.post('/summary-draft', requireCampaignRole('master'), async (c) => {
+    const { db, assets: store, hub } = c.var.deps;
+    const { campaignId } = c.var;
+    const parsed = parseSummaryDraftInput(await c.req.json().catch(() => null));
+    if ('errors' in parsed) return c.json(invalid(parsed.errors), 422);
+    const input = parsed.input;
+
+    const { events: visible, totalEvents } = visibleSummaryEvents(db, campaignId, input);
+    const summary = buildSessionSummary({ events: visible, totalEvents, ...input });
+    const id = randomUUID();
+    const created = db.transaction((tx) => {
+      const total = tx.select({ total: count() }).from(worldEntries).where(eq(worldEntries.campaignId, campaignId)).get()!.total;
+      if (total >= WORLD_LIMITS.entriesPerCampaign) return false;
+      const at = new Date();
+      tx.insert(worldEntries)
+        .values({
+          id,
+          campaignId,
+          type: 'journal',
+          title: summary.title,
+          body: summary.body,
+          gmNotes: '',
+          visibility: 'private',
+          questStatus: null,
+          sessionDate: summary.sessionDate,
+          imageAssetId: null,
+          createdAt: at,
+          updatedAt: at,
+        })
+        .run();
+      return true;
+    });
+    if (!created) {
+      return c.json({ error: `A campanha chegou ao limite de ${WORLD_LIMITS.entriesPerCampaign} entradas.` }, 409);
+    }
+    hub.publishWorldChanged(campaignId);
+    const response: SummaryDraftResponse = {
+      entry: toEntryView(loadRecord(db, store, campaignId, id)!, viewerOf(c))!,
+      draft: {
+        ...input,
+        sessionDate: summary.sessionDate,
+        totalEvents: summary.totalEvents,
+        includedEvents: summary.includedEvents,
+        truncated: summary.truncated,
+        droppedByLimit: summary.droppedByLimit,
+        droppedByText: summary.droppedByText,
+      },
+    };
+    return c.json(response, 201);
   });
 
   routes.get('/:entryId', (c) => {

@@ -322,6 +322,33 @@ digitado de uma vez.
   ou excluir a entrada só desliga o asset, como no bestiário (a spec previa
   apagá-lo; o arquivo fica, com UUID novo a cada upload).
 
+### Preparação e resumo de sessão
+
+- **Próxima sessão:** `campaigns.next_session_at` guarda um instante em UTC (segundos). O
+  mestre define, muda ou limpa (`null`) por `PATCH /api/campaigns/:id/next-session`;
+  a campanha arquivada responde 409 e o jogador, 403. Todos os membros recebem
+  `nextSessionAt` em `GET /api/campaigns/:id` e o cliente formata no fuso do próprio
+  navegador (`Intl`). A mudança publica `campaign.changed`, então quem está na campanha
+  vê a data nova sem recarregar.
+- **Diário do Mundo reaproveitado:** notas de preparação privadas e resumos continuam
+  sendo entradas `journal` de `world_entries`, com notas do mestre, visibilidade, data
+  de sessão e o mesmo editor. Visão geral e Preparo só atalham para a aba Diário; o
+  rascunho gerado abre direto na entrada criada.
+- **Rascunho pelo feed:** `POST /api/campaigns/:id/world/summary-draft` (mestre) recebe
+  `{ from, to, timezone }` — instantes ISO em UTC e o fuso IANA do cliente, porque o
+  servidor não conhece o dia local de quem pediu. O período é inclusivo nas duas pontas
+  e vai até 24 h. O servidor lê os eventos do intervalo ordenados por data e inserção
+  (sem `readFeed`, que pagina do fim), passa **cada** evento por `redactEvent(event,
+  'player')`, descarta os que voltam `null` (secretos, combatentes ocultos). Um ataque
+  de monstro entra como o jogador o lê no feed: acerto ou erro e dano, sem os números
+  da rolagem. O texto é montado de forma
+  determinística em `shared/src/session-summary.ts`, com nomes escapados de markdown,
+  limite de 200 eventos e do corpo de 20.000 caracteres do Mundo; quando corta, escreve
+  o aviso no próprio texto e devolve os contadores em `draft`. O resultado é sempre um
+  diário `private`, com título e `sessionDate` no fuso enviado; só aparece aos jogadores
+  depois que o mestre abrir no Mundo, editar e mudar a visibilidade. O feed guarda o
+  histórico completo (decisão da #198), então o rascunho pode consultar sessões antigas.
+
 ### Onboarding
 
 O onboarding ensina fazendo, na tela de verdade: uma pergunta nas boas-vindas,
@@ -788,6 +815,7 @@ O raciocínio completo, com alternativas descartadas, está em
 | Onboarding no servidor, com progresso derivado dos dados | O tour não volta em outro aparelho, e os primeiros passos não podem ficar marcados sem a coisa feita (nem desmarcados depois de feita) | [Onboarding](#onboarding) |
 | Onboarding pela ação, sem tour de telas nem vídeos | Ensina no lugar onde se usa e com a ação de verdade; não envelhece a cada mudança de tela, como uma gravação envelheceria | [Onboarding](#onboarding) |
 | Mapas normalizados no servidor com `sharp` (mozjpeg, 4096 px) | Mapas da mesa caem para ~40 % sem perda visível; o servidor abre o arquivo em vez de confiar no tipo informado | [spike do VTT](history/2026-11-12-vtt-spike.md) |
+| Próxima sessão em UTC; resumo gerado do feed projetado ao jogador | Cada pessoa lê a data no próprio fuso; o rascunho passa por `redactEvent` para nunca vazar segredo, combatente oculto ou número redigido, e nasce privado até o mestre revisar | [Preparação e resumo de sessão](#preparação-e-resumo-de-sessão) |
 
 Decisão nova que mude um desses pontos, ou um dos princípios acima, deve ser
 registrada: atualize este documento no mesmo PR e explique o porquê na
