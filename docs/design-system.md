@@ -410,7 +410,7 @@ A [#193](https://github.com/DanielTrindade/quest-fast/issues/193) põe a régua 
 
 - **Pressionar e arrastar mede; pressionar de novo faz uma curva.** O mesmo gesto serve ao mouse e ao toque, e dois dedos continuam movendo o mapa. Os pontos descansam no centro das casas; sem grid, onde o dedo parou.
 - **Some sozinha.** Solta, a régua fica 5 s, na tela de quem mede e na da mesa, e um toque nesse tempo continua o caminho. Nenhuma régua fica esquecida no mapa dos outros.
-- **Por cima dos tokens, tracejada.** Como a área de referência, é tracejada por não ser da cena: a sua em âmbar, a de outra pessoa em azul com o nome. A medida vai numa etiqueta opaca junto da ponta, para não se misturar ao nome de um token.
+- **Por cima dos tokens, tracejada.** Como a área de referência, é tracejada por não ser da cena: a sua em âmbar, a de outra pessoa em azul com o nome. A medida vai numa etiqueta opaca junto da ponta, para não se misturar ao nome de um token; em tela estreita o nome é abreviado, e a distância fica inteira.
 - **Acessível.** A barra no topo do mapa diz "8 casas, 12 m" em texto (`aria-live`), com "Desfazer" e "Limpar". Backspace tira o último ponto e Esc limpa.
 - Regras em `lib/ruler-tool.ts`, desenho em `lib/ruler-draw.ts` e a camada em `hooks/useRulerLayer.ts`. As prévias de outras pessoas, de área e de régua, dividem o `lib/preview-store.ts`.
 

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AREA_LIMITS, RULER_LIMITS, readRulerPoints } from '@quest-fast/shared';
-import { describeRuler, extendRuler, rulerPoint, samePath } from '../src/lib/ruler-tool.ts';
+import { describeRuler, extendRuler, fitRulerLabel, rulerPoint, samePath } from '../src/lib/ruler-tool.ts';
 import { createRulerPreviewStore } from '../src/lib/ruler-preview.ts';
 
 const grid = { enabled: true, cellSize: 50, offsetX: 10, offsetY: 0, snap: false, opacity: 1 };
@@ -10,7 +10,7 @@ const map = { width: 600, height: 420 };
 test('a point rests on the centre of its square, whether or not tokens snap', () => {
   assert.deepEqual(rulerPoint({ x: 61, y: 3 }, grid, map), { x: 85, y: 25 });
   assert.deepEqual(rulerPoint({ x: 61, y: 3 }, { ...grid, enabled: false }, map), { x: 61, y: 3 });
-  assert.deepEqual(rulerPoint({ x: 900, y: -50 }, { ...grid, enabled: false }, map), { x: 600, y: 0 });
+  assert.deepEqual(rulerPoint({ x: 900, y: -50 }, { ...grid, enabled: false }, map), { x: 599, y: 0 });
 });
 
 test('a point is in whole pixels, as the socket takes it, and stays in its square', () => {
@@ -21,7 +21,27 @@ test('a point is in whole pixels, as the socket takes it, and stays in its squar
 });
 
 test('in a square the edge cuts, the point stays on the map', () => {
-  assert.deepEqual(rulerPoint({ x: 5, y: 410 }, grid, map), { x: 0, y: 420 });
+  assert.deepEqual(rulerPoint({ x: 5, y: 410 }, grid, map), { x: 0, y: 419 });
+});
+
+test('past the edge the ruler stays in the last square on the map', () => {
+  const even = { ...grid, offsetX: 0 };
+  const board = { width: 600, height: 400 };
+  for (const x of [599, 600, 900]) {
+    assert.deepEqual(rulerPoint({ x, y: 125 }, even, board), { x: 575, y: 125 });
+    assert.equal(describeRuler([{ x: 575, y: 125 }, rulerPoint({ x, y: 400 }, { ...even, enabled: false }, board)], even), '5 casas, 7,5 m');
+  }
+  assert.deepEqual(rulerPoint({ x: 575, y: 400 }, even, board), { x: 575, y: 375 });
+});
+
+test('a label that does not fit cuts the name, never the measure', () => {
+  const widthOf = (text: string) => text.length;
+  const fit = (room: number) => fitRulerLabel('Maria Clara', '8 casas, 12 m', room, widthOf);
+  assert.equal(fit(26), 'Maria Clara: 8 casas, 12 m');
+  assert.equal(fit(25), 'Maria Cla…: 8 casas, 12 m');
+  assert.equal(fit(22), 'Maria…: 8 casas, 12 m', 'no space before the ellipsis');
+  assert.equal(fit(17), 'M…: 8 casas, 12 m');
+  assert.equal(fit(5), '8 casas, 12 m');
 });
 
 test('a path grows by a corner, but not in place nor past its limit', () => {
