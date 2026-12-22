@@ -624,6 +624,14 @@ que o `TokenView` do mestre traz `combatantHidden`.
   `area.preview` pelo socket e o servidor repassa `area.previewing` a quem
   pode ver, só na cena aberta para a mesa; quem assiste a descarta 1,5 s sem
   notícia, ou 5 s depois de solta, sem precisar de trava.
+- **Régua** ([spec](history/2026-12-22-ruler.md)): a medida é regra pura em
+  `shared/src/ruler.ts`, a soma dos trechos de um caminho de até 16 pontos,
+  cada um contado como o deslocamento. Segue o transporte da área de
+  referência (`ruler.preview` do cliente, `ruler.previewing` para a mesa),
+  nunca gravada e só na cena aberta. O servidor repassa os pontos a todos,
+  menos a régua do mestre com algum ponto sob o fog, que não chega ao jogador
+  (`isRulerVisible`); limpar só avisa quem podia ver o último caminho quando
+  ele foi enviado, na mesma cena, e não quem o fog de agora deixaria ver.
 
 ```mermaid
 sequenceDiagram

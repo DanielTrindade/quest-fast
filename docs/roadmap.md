@@ -3,7 +3,7 @@
 O que já existe, o que vem a seguir e o que está em aberto. Atualize este
 arquivo no PR que entrega ou muda o escopo de uma etapa.
 
-Atualizado em 2026-12-13.
+Atualizado em 2026-12-22.
 
 ## Entregue
 
@@ -459,6 +459,18 @@ Entrega em três PRs empilhados:
    o servidor recusa e a mensagem "Esta mesa está arquivada." aparece onde o
    erro já aparecia.
 
+### Régua no mapa
+
+Medir um caminho no mapa no padrão 5e, com curvas, à vista da mesa
+([#193](https://github.com/DanielTrindade/quest-fast/issues/193)). Spec em
+[`history/2026-12-22-ruler.md`](history/2026-12-22-ruler.md), em três PRs:
+
+1. **Regra e servidor — entregue.** A soma dos trechos em `shared/` e o
+   caminho repassado ao vivo pelo socket, sem gravar. A régua do mestre com
+   algum ponto sob o fog não chega ao jogador.
+2. **Componentes.** O desenho no `MapCanvas` e a ferramenta "Medir".
+3. **Tela.** A ferramenta na Mesa, com a régua dos outros ao vivo.
+
 ### Fechamento do MVP
 
 - Validação de formulários e tratamento de erros de ponta a ponta.
@@ -476,8 +488,7 @@ Ordem revista em 2026-12-13 a partir da combinada em 2026-12-09, cada entrega
 com spec própria:
 
 1. Arquivar campanha (#197) — entregue.
-2. Régua (#193): a regra da distância já existe em `shared/src/turn.ts`, falta
-   só a ferramenta, e ela é a base do tamanho de criatura.
+2. Régua (#193) — em entrega, veja [Régua no mapa](#régua-no-mapa).
 3. O mestre durante a sessão: painel do grupo (#185) e a área pré-selecionar
    os alvos (#196).
 4. Campo de batalha: ping e desenho (#195) e tamanho de criatura (#194). Antes
@@ -508,10 +519,9 @@ antes de o resumo da #187 depender do feed antigo.
   nenhuma mesa real. Seria o passo seguinte do onboarding ("Treinar um
   combate" nos primeiros passos). Pede seed por usuário, feed isolado e
   limpeza; sem compromisso de entrega (#206).
-- **Campo de batalha (além da fase 4):** régua de distância no padrão 5e
-  (#193); tamanho de criatura ocupando as casas certas (#194); ping e desenho
+- **Campo de batalha (além da fase 4):** tamanho de criatura ocupando as casas certas (#194); ping e desenho
   temporário no mapa (#195); a área pré-selecionar os alvos do ataque com
-  vários alvos (#196). (Gabaritos de área entraram pela #113.)
+  vários alvos (#196). (Gabaritos de área entraram pela #113, e a régua, pela #193.)
 
 ## Questões em aberto
 
