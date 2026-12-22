@@ -449,7 +449,8 @@ de sessão ([#187](https://github.com/DanielTrindade/quest-fast/issues/187)):
 - **Rascunho pelo feed — entregue.** `POST /api/campaigns/:id/world/summary-draft` monta
   um texto determinístico (sem IA) dos eventos entre início e fim, no fuso informado
   pelo cliente, sempre como diário privado. Passa cada evento pela projeção de jogador,
-  exclui rolagens secretas, combatentes ocultos e payloads redigidos, limita o período a
+  exclui rolagens secretas e combatentes ocultos, conta os ataques de monstro sem os
+  números da rolagem, limita o período a
   24 h, o texto a 200 eventos e 20.000 caracteres e avisa quando corta. A edição e a
   revelação continuam no editor do Mundo.
 - **Retenção — decisão da #198.** O feed guarda o histórico completo com paginação; o

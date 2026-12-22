@@ -12,7 +12,6 @@ import {
   patchWorldEntry,
   toEntrySummary,
   toEntryView,
-  type RollPayload,
   type SessionEvent,
   type SummaryDraftResponse,
   type WorldEntryFieldErrors,
@@ -91,7 +90,7 @@ function visibleSummaryEvents(db: Db, campaignId: string, period: { from: string
   const events: SessionEvent[] = [];
   let offset = 0;
   let truncatedRead = false;
-  // Redacted events are dropped after reading, so a full batch may need another page.
+  // Hidden events are dropped after reading, so a full batch may need another page.
   while (!truncatedRead) {
     const rows = db
       .select({ event: sessionEvents, userName: users.name })
@@ -117,7 +116,6 @@ function visibleSummaryEvents(db: Db, campaignId: string, period: { from: string
       } as SessionEvent;
       const redacted = redactEvent(stored, 'player');
       if (!redacted) continue;
-      if (redacted.type === 'roll' && (redacted.payload as RollPayload).redacted) continue;
       events.push(redacted);
       if (events.length > SESSION_SUMMARY_LIMITS.maxEvents) {
         truncatedRead = true;
@@ -127,11 +125,19 @@ function visibleSummaryEvents(db: Db, campaignId: string, period: { from: string
     if (truncatedRead || rows.length < batchSize) break;
   }
   if (!truncatedRead) return { events, totalEvents: events.length };
-  // Redacted monster attacks never reach the text, so they are not part of the cut.
+  // Same rule as `redactEvent`: an area attack that only reached hidden targets tells nothing to the table.
   const total = db
     .select({ total: count() })
     .from(sessionEvents)
-    .where(and(where, sql`coalesce(json_extract(${sessionEvents.payload}, '$.redacted'), 0) = 0`))
+    .where(and(where, sql`not (
+      ${sessionEvents.type} = 'roll'
+      and coalesce(json_extract(${sessionEvents.payload}, '$.rollKind'), '') = 'attack'
+      and coalesce(json_type(${sessionEvents.payload}, '$.targets'), '') = 'array'
+      and not exists (
+        select 1 from json_each(${sessionEvents.payload}, '$.targets') as target
+        where coalesce(json_extract(target.value, '$.hidden'), 0) = 0
+      )
+    )`))
     .get()!.total;
   return { events, totalEvents: Math.max(total, events.length) };
 }

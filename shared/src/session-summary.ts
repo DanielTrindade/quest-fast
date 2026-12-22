@@ -335,12 +335,6 @@ function describeEvent(event: SessionEvent): string {
   return `Evento registrado: ${escapeMarkdown(event.type)}.`;
 }
 
-function visibleForSummary(event: SessionEvent): boolean {
-  if (event.secret) return false;
-  if (event.type === 'roll' && (event.payload as RollPayload).redacted) return false;
-  return true;
-}
-
 /**
  * Deterministic markdown draft of a session, built from events already
  * projected for a player. The text respects the world entry body limit and
@@ -354,7 +348,7 @@ export function buildSessionSummary({ events, from, to, timezone, totalEvents }:
   /** Visible events in the period when the caller stopped reading the feed early. */
   totalEvents?: number;
 }): SessionSummaryDraft {
-  const visible = events.filter(visibleForSummary);
+  const visible = events.filter((event) => !event.secret);
   const totalVisible = Math.max(totalEvents ?? visible.length, visible.length);
   const localDate = localDateInTimeZone(from, timezone);
   const [year, month, day] = localDate.split('-');

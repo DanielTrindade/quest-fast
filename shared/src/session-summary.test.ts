@@ -80,24 +80,25 @@ test('the same summary renders the same text in another timezone', () => {
   assert.match(tokyo.body, /- 07:05 —/);
 });
 
-test('secret events and events the player projection redacts never enter the draft', () => {
+test('secret events stay out and a redacted monster attack tells only the outcome', () => {
   const summary = buildSessionSummary({
     ...period,
     events: [
       rollEvent('visible', '2026-12-13T22:10:00.000Z', { total: 17 }),
       rollEvent('secret', '2026-12-13T22:11:00.000Z', { userName: 'Mestre Sombrio', expression: '1d20+99', total: 119, secret: true }),
       rollEvent('redacted', '2026-12-13T22:12:00.000Z', {
-        userName: 'Goblin', rollKind: 'attack', attackerSource: 'monster', attackName: 'Cimitarra', expression: '', dice: [], modifier: 0, total: 0, redacted: true,
+        userName: 'Goblin', rollKind: 'attack', attackerSource: 'monster', characterName: 'Goblin', attackName: 'Cimitarra', expression: '', dice: [], modifier: 0, total: 0, redacted: true,
+        target: { combatantId: 'c', name: 'Kaelen', source: 'character', hit: true },
+        damage: { expression: '', dice: [], modifier: 0, total: 7, damageType: 'Cortante' },
       }),
     ],
   });
-  assert.equal(summary.totalEvents, 1);
-  assert.equal(summary.includedEvents, 1);
+  assert.equal(summary.totalEvents, 2);
+  assert.equal(summary.includedEvents, 2);
   assert.match(summary.body, /Rafael rolou 1d20: \*\*17\*\*/);
   assert.ok(!summary.body.includes('Mestre Sombrio'));
   assert.ok(!summary.body.includes('119'));
-  assert.ok(!summary.body.includes('Goblin'));
-  assert.ok(!summary.body.includes('Cimitarra'));
+  assert.ok(summary.body.includes('Goblin atacou Kaelen com Cimitarra; Acertou; 7 cortante.'));
 });
 
 test('names are escaped so they cannot inject markdown', () => {

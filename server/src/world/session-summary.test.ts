@@ -92,7 +92,7 @@ test('only the master generates a draft; non-members get 404 and an archived tab
   assert.deepEqual(await archived.json(), { error: 'Esta mesa está arquivada.' });
 });
 
-test('the draft comes from the player projection: secrets, hidden combatants and redacted payloads stay out', async () => {
+test('the draft comes from the player projection: secrets and hidden combatants stay out, a monster attack loses its numbers', async () => {
   const { master, draftUrl, roll, insertEvent } = await setup();
   const at = (seconds: number) => new Date(Date.parse(PERIOD.from) + seconds * 1000);
 
@@ -105,7 +105,7 @@ test('the draft comes from the player projection: secrets, hidden combatants and
     },
   });
   roll(at(63), {
-    rollKind: 'attack', attackName: 'Garras Secretas', characterName: 'Lobo', attackerSource: 'monster',
+    rollKind: 'attack', attackName: 'Garras Afiadas', characterName: 'Lobo', attackerSource: 'monster',
     expression: '1d20+7', dice: [{ sides: 20, value: 11 }], modifier: 7, total: 18,
     target: { combatantId: 'c2', name: 'Kaelen', source: 'character', hit: true, ac: 15 },
     damage: { expression: '1d6+4', dice: [{ sides: 6, value: 5 }], modifier: 4, total: 9, damageType: 'Cortante' },
@@ -136,14 +136,15 @@ test('the draft comes from the player projection: secrets, hidden combatants and
   assert.ok(!text.includes('Traidor Oculto'));
   assert.ok(!text.includes('Chefe Oculto'));
   assert.ok(!text.includes('Espião Oculto'));
-  assert.ok(!text.includes('Garras Secretas'));
-  assert.ok(!text.includes('Lobo'));
+  assert.ok(entry.body.includes('Lobo atacou Kaelen com Garras Afiadas; Acertou (CA 15); 9 cortante.'));
+  assert.ok(!text.includes('1d20+7'));
+  assert.ok(!text.includes('1d6+4'));
   assert.ok(!text.includes('1042'));
-  assert.ok(!text.includes('CA 15'));
+  assert.ok(entry.body.includes('Kaelen atacou Goblin 2 com Espada longa; Errou.'));
   assert.equal(entry.body.includes('Goblin 1'), true);
   assert.equal(entry.body.includes('Goblin 2'), true);
-  assert.equal(draft.totalEvents, 4);
-  assert.equal(draft.includedEvents, 4);
+  assert.equal(draft.totalEvents, 5);
+  assert.equal(draft.includedEvents, 5);
   assert.match(entry.body, /Rafael rolou 1d20\+3: \*\*17\*\*\./);
 });
 
@@ -177,20 +178,24 @@ test('the draft cuts the event list and the text at the limits and says so', asy
   const { master, draftUrl, roll, insertEvent } = await setup();
   for (let index = 0; index < 2; index += 1) {
     roll(new Date(PERIOD.from), {
-      rollKind: 'attack', attackerSource: 'monster', attackName: `Garras ${index}`, expression: '1d20+5', total: 18, redacted: true,
+      rollKind: 'attack', attackerSource: 'monster', attackName: `Garras ${index}`, expression: '1d20+5', total: 18,
     });
   }
   roll(new Date(PERIOD.from), { total: 999 }, { secret: true });
+  roll(new Date(PERIOD.from), {
+    rollKind: 'attack', attackName: 'Sopro', expression: '0', total: 0, save: { dc: 13, ability: 'dexterity' },
+    targets: [{ combatantId: 'c9', name: 'Espião Oculto', source: 'monster', hit: true, hidden: true }],
+  });
   for (let index = 0; index < 205; index += 1) {
     roll(new Date(Date.parse(PERIOD.from) + index * 1000), { total: index });
   }
   const many = await body<SummaryDraftResponse>(await master(draftUrl, { method: 'POST', body: JSON.stringify(PERIOD) }));
-  assert.equal(many.draft.totalEvents, 205);
+  assert.equal(many.draft.totalEvents, 207);
   assert.equal(many.draft.includedEvents, 200);
   assert.equal(many.draft.truncated, true);
-  assert.equal(many.draft.droppedByLimit, 5);
+  assert.equal(many.draft.droppedByLimit, 7);
   assert.equal(many.draft.droppedByText, 0);
-  assert.ok(many.entry.body.includes('> **Corte:** 5 eventos não couberam no limite de 200 eventos.'));
+  assert.ok(many.entry.body.includes('> **Corte:** 7 eventos não couberam no limite de 200 eventos.'));
   assert.equal(many.entry.body.length <= WORLD_LIMITS.text, true);
 
   const longPeriod = { from: '2026-12-16T00:00:00.000Z', to: '2026-12-16T02:00:00.000Z', timezone: 'UTC' };

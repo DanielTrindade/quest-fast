@@ -339,8 +339,9 @@ digitado de uma vez.
   servidor não conhece o dia local de quem pediu. O período é inclusivo nas duas pontas
   e vai até 24 h. O servidor lê os eventos do intervalo ordenados por data e inserção
   (sem `readFeed`, que pagina do fim), passa **cada** evento por `redactEvent(event,
-  'player')`, descarta os que voltam `null` (secretos, combatentes ocultos) e os de
-  payload `redacted` (ataques de monstro sem números). O texto é montado de forma
+  'player')`, descarta os que voltam `null` (secretos, combatentes ocultos). Um ataque
+  de monstro entra como o jogador o lê no feed: acerto ou erro e dano, sem os números
+  da rolagem. O texto é montado de forma
   determinística em `shared/src/session-summary.ts`, com nomes escapados de markdown,
   limite de 200 eventos e do corpo de 20.000 caracteres do Mundo; quando corta, escreve
   o aviso no próprio texto e devolve os contadores em `draft`. O resultado é sempre um
