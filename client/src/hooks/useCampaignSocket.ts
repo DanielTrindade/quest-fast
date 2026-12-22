@@ -53,7 +53,7 @@ export function useCampaignChannel(): CampaignChannel {
  * On a lost connection the feed is refetched from the server once the socket
  * is back: pushed events are a hint, never the source of truth.
  */
-export function useCampaignSocket(campaignId: string, enabled: boolean): { status: SocketStatus; channel: CampaignChannel } {
+export function useCampaignSocket(campaignId: string, enabled: boolean, training = false): { status: SocketStatus; channel: CampaignChannel } {
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<SocketStatus>('connecting');
   const socket = useRef<CampaignSocket | null>(null);
@@ -103,11 +103,15 @@ export function useCampaignSocket(campaignId: string, enabled: boolean): { statu
         queryClient.invalidateQueries({ queryKey: ['campaign', campaignId] });
         queryClient.invalidateQueries({ queryKey: ['campaigns'] });
         queryClient.invalidateQueries({ queryKey: ['my-characters'] });
+        if (training) queryClient.invalidateQueries({ queryKey: ['training'] });
       },
       // Asking again turns the lost membership into the campaign's 404, which
       // the screen shows; that also switches this socket off.
       onRevoked: () => queryClient.invalidateQueries({ queryKey: ['campaign', campaignId] }),
       onMessage: (message) => {
+        if (training && (message.type === 'session.event' || message.type === 'combat.updated' || message.type === 'scene.updated')) {
+          void queryClient.invalidateQueries({ queryKey: ['training'] });
+        }
         if (message.type === 'combat.updated') mergeEncounter(queryClient, campaignId, message.encounter);
         else if (message.type === 'combat.deleted') removeEncounter(queryClient, campaignId, message.encounterId);
         else if (message.type === 'session.event') mergeFeedEvent(queryClient, campaignId, message.event);
@@ -142,7 +146,7 @@ export function useCampaignSocket(campaignId: string, enabled: boolean): { statu
       socket.current = null;
       opened.close();
     };
-  }, [campaignId, enabled, queryClient, motion, previews]);
+  }, [campaignId, enabled, queryClient, motion, previews, training]);
 
   // While the campaign is still loading the screens show "connecting"; when it
   // failed, the error replaces them and the status is never read.

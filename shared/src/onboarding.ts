@@ -14,9 +14,16 @@ export type OnboardingState = {
   tourCompletedAt: string | null;
   hintsSeen: OnboardingHint[];
   inviteSharedAt: string | null;
+  trainingCompletedAt: string | null;
 };
 
-export const INITIAL_ONBOARDING: OnboardingState = { role: null, tourCompletedAt: null, hintsSeen: [], inviteSharedAt: null };
+export const INITIAL_ONBOARDING: OnboardingState = {
+  role: null,
+  tourCompletedAt: null,
+  hintsSeen: [],
+  inviteSharedAt: null,
+  trainingCompletedAt: null,
+};
 
 /** Rows written before a field existed read as if it was never set. */
 export function normalizeOnboarding(value: unknown): OnboardingState {
@@ -26,6 +33,7 @@ export function normalizeOnboarding(value: unknown): OnboardingState {
     tourCompletedAt: typeof raw.tourCompletedAt === 'string' ? raw.tourCompletedAt : null,
     hintsSeen: Array.isArray(raw.hintsSeen) ? raw.hintsSeen.filter(isOnboardingHint) : [],
     inviteSharedAt: typeof raw.inviteSharedAt === 'string' ? raw.inviteSharedAt : null,
+    trainingCompletedAt: typeof raw.trainingCompletedAt === 'string' ? raw.trainingCompletedAt : null,
   };
 }
 
@@ -91,11 +99,12 @@ export type OnboardingFacts = {
   hasCharacter: boolean;
   hasRolled: boolean;
   hasScene: boolean;
+  trainingCompleted: boolean;
 };
 
-export const FIRST_STEP_IDS = ['sign-in', 'join', 'character', 'roll', 'create-campaign', 'invite', 'scene'] as const;
+export const FIRST_STEP_IDS = ['sign-in', 'join', 'character', 'roll', 'create-campaign', 'invite', 'scene', 'train'] as const;
 export type FirstStepId = (typeof FIRST_STEP_IDS)[number];
-export type FirstStep = { id: FirstStepId; done: boolean };
+export type FirstStep = { id: FirstStepId; done: boolean; optional?: true };
 
 /**
  * Every step is something the account does by itself, now. Sending the
@@ -110,8 +119,15 @@ const PATHS: Record<OnboardingRole, FirstStepId[]> = {
 };
 
 /** Without a chosen role, someone who already runs a table follows the master's path. */
+export function effectiveOnboardingRole(
+  role: OnboardingRole | null,
+  facts: Pick<OnboardingFacts, 'masterCampaignId'>,
+): OnboardingRole {
+  return role ?? (facts.masterCampaignId ? 'master' : 'player');
+}
+
 export function firstSteps(role: OnboardingRole | null, facts: OnboardingFacts): FirstStep[] {
-  const path = PATHS[role ?? (facts.masterCampaignId ? 'master' : 'player')];
+  const path = PATHS[effectiveOnboardingRole(role, facts)];
   const done: Record<FirstStepId, boolean> = {
     'sign-in': true,
     join: facts.playerCampaignId !== null,
@@ -120,8 +136,12 @@ export function firstSteps(role: OnboardingRole | null, facts: OnboardingFacts):
     'create-campaign': facts.masterCampaignId !== null,
     invite: facts.inviteShared || facts.masterCampaignHasPlayers,
     scene: facts.hasScene,
+    train: facts.trainingCompleted,
   };
-  return path.map((id) => ({ id, done: done[id] }));
+  return [
+    ...path.map((id) => ({ id, done: done[id] })),
+    { id: 'train' as const, done: done.train, optional: true as const },
+  ];
 }
 
 /**

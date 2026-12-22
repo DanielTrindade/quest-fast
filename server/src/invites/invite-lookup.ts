@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { campaignMembers, campaigns, users, type Db } from '@quest-fast/db';
 import { normalizeInviteCode } from '@quest-fast/shared';
 
@@ -27,6 +27,6 @@ export function findInvite(db: Db, rawCode: string): InviteRecord | undefined {
     .from(campaigns)
     .innerJoin(campaignMembers, and(eq(campaignMembers.campaignId, campaigns.id), eq(campaignMembers.role, 'master')))
     .innerJoin(users, eq(users.id, campaignMembers.userId))
-    .where(eq(campaigns.inviteCode, code))
+    .where(and(eq(campaigns.inviteCode, code), isNull(campaigns.trainingUserId)))
     .get();
 }

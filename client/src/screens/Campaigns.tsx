@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, SignIn } from '@phosphor-icons/react';
+import { Plus, SignIn, Sword } from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { INVITE_CODE_LENGTH, normalizeInviteCode } from '@quest-fast/shared';
@@ -13,7 +13,8 @@ import { Surface } from '../components/Surface';
 import { ApiError, api } from '../lib/api';
 import { dialogActions, eyebrow, page, stack } from '../components/layout-styles';
 import { cn } from '../lib/utils';
-import { refreshOnboarding } from '../hooks/useOnboarding';
+import { refreshOnboarding, useOnboarding } from '../hooks/useOnboarding';
+import { useNotify } from '../hooks/use-notify';
 
 /** Visible copy stays in Portuguese — it is what the table reads. */
 function errorMessage(error: unknown) {
@@ -168,6 +169,32 @@ function JoinByCode() {
   );
 }
 
+function TrainingButton() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const notify = useNotify();
+  const onboarding = useOnboarding();
+  const completed = Boolean(onboarding.data?.onboarding.trainingCompletedAt);
+  const start = useMutation({
+    mutationFn: api.startTraining,
+    onSuccess: (status) => {
+      void queryClient.invalidateQueries({ queryKey: ['training'] });
+      if (status.campaignId) {
+        void navigate({ to: '/campaigns/$campaignId/table', params: { campaignId: status.campaignId } });
+      }
+    },
+    onError: (error) => {
+      notify({ variant: 'error', title: 'Não foi possível abrir a mesa de treino.', description: errorMessage(error) });
+    },
+  });
+  return (
+    <Button variant="secondary" loading={start.isPending} onClick={() => start.mutate()}>
+      <Sword size={18} aria-hidden="true" />
+      {completed ? 'Treinar de novo' : 'Treinar um combate'}
+    </Button>
+  );
+}
+
 export function Campaigns() {
   const navigate = useNavigate();
   const campaigns = useQuery({ queryKey: ['campaigns'], queryFn: api.campaigns });
@@ -180,6 +207,7 @@ export function Campaigns() {
           <h1>Campanhas</h1>
         </div>
         <div className="flex flex-wrap gap-3">
+          <TrainingButton />
           <JoinByCode />
           <CreateCampaign />
         </div>
@@ -208,6 +236,7 @@ export function Campaigns() {
             description="Crie a sua mesa ou entre em uma com o código que o mestre enviou."
             action={
               <div className="flex flex-wrap gap-3">
+                <TrainingButton />
                 <CreateCampaign />
                 <JoinByCode />
               </div>

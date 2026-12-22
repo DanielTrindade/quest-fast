@@ -11,14 +11,14 @@ import { encountersQuery } from '../lib/combat-cache';
 import { useSignOut } from '../hooks/useSignOut';
 import { useShowTour } from '../hooks/useOnboarding';
 
-function navigation(campaignId: string, isMaster: boolean, round: number | undefined): NavItem[] {
+function navigation(campaignId: string, isMaster: boolean, round: number | undefined, training: boolean): NavItem[] {
   const base = `/campaigns/${campaignId}`;
   const items: (NavItem | false)[] = [
     { id: 'overview', label: 'Visão geral', shortLabel: 'Início', href: base, icon: House, group: 'Mesa' },
     { id: 'table', label: 'Mesa', href: `${base}/table`, icon: MapTrifold, group: 'Mesa', badge: round ? `Rodada ${round}` : undefined },
-    isMaster && { id: 'prep', label: 'Preparo', href: `${base}/prep`, icon: Sword, group: 'Mesa' },
-    { id: 'world', label: 'Mundo', href: `${base}/world`, icon: Compass, group: 'Mesa' },
-    { id: 'players', label: 'Jogadores', href: `${base}/players`, icon: UserPlus, group: 'Administração' },
+    !training && isMaster && { id: 'prep', label: 'Preparo', href: `${base}/prep`, icon: Sword, group: 'Mesa' },
+    !training && { id: 'world', label: 'Mundo', href: `${base}/world`, icon: Compass, group: 'Mesa' },
+    !training && { id: 'players', label: 'Jogadores', href: `${base}/players`, icon: UserPlus, group: 'Administração' },
   ];
   return items.filter((item): item is NavItem => item !== false);
 }
@@ -45,7 +45,7 @@ export function CampaignWorkspace({ campaignId, user }: {
   const campaign = useQuery({ queryKey: ['campaign', campaignId], queryFn: () => api.campaign(campaignId) });
   // No socket until the campaign answers: a 404 shows its error without a
   // connection retrying behind it.
-  const { status: socketStatus, channel } = useCampaignSocket(campaignId, campaign.isSuccess);
+  const { status: socketStatus, channel } = useCampaignSocket(campaignId, campaign.isSuccess, campaign.data?.training === true);
   const encounters = useQuery(encountersQuery(campaignId));
   const queryClient = useQueryClient();
   const reopen = useMutation({
@@ -57,7 +57,7 @@ export function CampaignWorkspace({ campaignId, user }: {
     },
   });
   const activeFight = encounters.data?.encounters.find((fight) => fight.status === 'active');
-  const items = navigation(campaignId, campaign.data?.role === 'master', activeFight?.round);
+  const items = navigation(campaignId, campaign.data?.role === 'master', activeFight?.round, campaign.data?.training === true);
   const activeItem = items.find((item) => item.href === pathname)?.id ?? '';
 
   const options = campaigns.data?.campaigns ?? [];

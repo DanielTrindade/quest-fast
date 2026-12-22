@@ -205,6 +205,16 @@ export function CampaignPlayers({ campaignId }: { campaignId: string }) {
     queryClient.invalidateQueries({ queryKey: ['campaign', campaignId, 'bans'] });
   };
 
+  if (campaign.data?.training) {
+    return (
+      <CampaignPage campaign={campaign} title="Jogadores">
+        <Surface>
+          <p className="m-0 text-body text-text-secondary">Esta mesa de treino é só sua: não há convite nem outros membros.</p>
+        </Surface>
+      </CampaignPage>
+    );
+  }
+
   return (
     <CampaignPage
       campaign={campaign}

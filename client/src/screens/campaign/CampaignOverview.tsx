@@ -155,7 +155,7 @@ export function CampaignOverview({ campaignId }: { campaignId: string }) {
   return (
     <CampaignPage campaign={campaign} actions={invite.button}>
       <div className="grid gap-8">
-        <OnboardingTrail campaignId={campaignId} />
+        {!campaign.data?.training && <OnboardingTrail campaignId={campaignId} />}
         <TableStatus campaignId={campaignId} />
         <OverviewMap campaignId={campaignId} isMaster={isMaster} />
         <PartySection campaignId={campaignId} />

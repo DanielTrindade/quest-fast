@@ -34,11 +34,18 @@ export type AssetStore = {
   urlFor(path: string): string;
 };
 
+/** Paths under this prefix are SPA static files, never uploads. */
+export const STATIC_ASSET_PREFIX = 'training/';
+
+export function isStaticAssetPath(path: string): boolean {
+  return path.startsWith(STATIC_ASSET_PREFIX);
+}
+
 function newPath(campaignId: string, mimeType: string) {
   return `campaigns/${campaignId}/${randomUUID()}.${EXTENSION_BY_MIME[mimeType]}`;
 }
 
-const diskUrl = (path: string) => `/uploads/${path}`;
+const diskUrl = (path: string) => isStaticAssetPath(path) ? `/${path}` : `/uploads/${path}`;
 
 export function createDiskAssetStore(uploadsDir: string): AssetStore {
   const root = resolve(uploadsDir);
@@ -81,7 +88,7 @@ export function createR2Client({ accountId, accessKeyId, secretAccessKey }: R2Co
  * and never changes, so browsers may cache it for good.
  */
 export function createR2AssetStore(config: R2Config, client: R2Client = createR2Client(config)): AssetStore {
-  const urlFor = (path: string) => `${config.publicUrl}/${path}`;
+  const urlFor = (path: string) => isStaticAssetPath(path) ? `/${path}` : `${config.publicUrl}/${path}`;
   return {
     async save(campaignId, buffer, mimeType) {
       const path = newPath(campaignId, mimeType);

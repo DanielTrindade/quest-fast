@@ -18,6 +18,7 @@ const NOTHING: OnboardingFacts = {
   hasCharacter: false,
   hasRolled: false,
   hasScene: false,
+  trainingCompleted: false,
 };
 const NOW = new Date('2026-11-19T20:00:00.000Z');
 
@@ -51,13 +52,21 @@ test('a hint is recorded once and the original state is not mutated', () => {
 test('restarting the tour brings the hints back and keeps the role', () => {
   const seen = { ...INITIAL_ONBOARDING, role: 'master' as const, tourCompletedAt: NOW.toISOString(), hintsSeen: ['table' as const, 'first-steps' as const] };
   const shared = { ...seen, inviteSharedAt: NOW.toISOString() };
-  assert.deepEqual(applyOnboardingPatch(shared, { restartTour: true }, NOW), { role: 'master', tourCompletedAt: null, hintsSeen: [], inviteSharedAt: NOW.toISOString() });
+  assert.deepEqual(applyOnboardingPatch(shared, { restartTour: true }, NOW), {
+    role: 'master',
+    tourCompletedAt: null,
+    hintsSeen: [],
+    inviteSharedAt: NOW.toISOString(),
+    trainingCompletedAt: null,
+  });
 });
 
-test('each role follows its own path', () => {
-  assert.deepEqual(firstSteps('player', NOTHING).map((s) => s.id), ['sign-in', 'join', 'character', 'roll']);
-  assert.deepEqual(firstSteps('master', NOTHING).map((s) => s.id), ['sign-in', 'create-campaign', 'invite', 'scene']);
-  assert.deepEqual(firstSteps('both', NOTHING).map((s) => s.id), ['sign-in', 'create-campaign', 'invite', 'character', 'roll']);
+test('each role follows its own path, with training as an optional step', () => {
+  assert.deepEqual(firstSteps('player', NOTHING).map((s) => s.id), ['sign-in', 'join', 'character', 'roll', 'train']);
+  assert.deepEqual(firstSteps('master', NOTHING).map((s) => s.id), ['sign-in', 'create-campaign', 'invite', 'scene', 'train']);
+  assert.deepEqual(firstSteps('both', NOTHING).map((s) => s.id), ['sign-in', 'create-campaign', 'invite', 'character', 'roll', 'train']);
+  assert.deepEqual(firstSteps('player', NOTHING).at(-1), { id: 'train', done: false, optional: true });
+  assert.deepEqual(firstSteps('player', { ...NOTHING, trainingCompleted: true }).at(-1), { id: 'train', done: true, optional: true });
 });
 
 test('signing in is always done, the rest comes from the facts', () => {
@@ -94,7 +103,12 @@ test('sharing the invite is recorded once', () => {
 });
 
 test('a row written before a field existed reads with its default', () => {
-  assert.deepEqual(normalizeOnboarding({ role: 'player', tourCompletedAt: null, hintsSeen: ['table', 'gone'] }),
-    { role: 'player', tourCompletedAt: null, hintsSeen: ['table'], inviteSharedAt: null });
+  assert.deepEqual(normalizeOnboarding({ role: 'player', tourCompletedAt: null, hintsSeen: ['table', 'gone'] }), {
+    role: 'player',
+    tourCompletedAt: null,
+    hintsSeen: ['table'],
+    inviteSharedAt: null,
+    trainingCompletedAt: null,
+  });
   assert.deepEqual(normalizeOnboarding(null), INITIAL_ONBOARDING);
 });

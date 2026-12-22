@@ -17,6 +17,7 @@ export function assetRoutes() {
   routes.use('*', requireAuth);
 
   routes.post('/', requireCampaignRole(), async (c) => {
+    if (c.var.training) return c.json({ error: 'Não é possível enviar arquivos numa mesa de treino.' }, 409);
     const { db, assets: store } = c.var.deps;
     const form = await c.req.formData().catch(() => null);
     const file = form?.get('file');

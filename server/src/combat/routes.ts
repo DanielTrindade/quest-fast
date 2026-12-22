@@ -108,6 +108,7 @@ import {
   type LoadedEncounter,
 } from './state.ts';
 import { beginTurn, budgetOf, writeBudget } from './turn.ts';
+import { maybeCompleteTraining } from '../training/service.ts';
 import { endCombatant, handOffTurn, isSummon, recordSummon, releaseSummons, settleSummons, startEffectsOf } from './leave.ts';
 
 type Status = 403 | 404 | 409 | 422;
@@ -1731,6 +1732,7 @@ async function mutate(
         .where(eq(encounters.id, encounter.id))
         .run();
       bumpScenes(tx, shown);
+      maybeCompleteTraining(tx, c.var.campaignId, viewer.userId);
       const after = loadEncounter(tx, findEncounter(tx, c.var.campaignId, encounter.id)!);
       waiting = [...turnWaiters(before, after), ...controlLost(before, after)];
       return after;

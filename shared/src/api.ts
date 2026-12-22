@@ -46,6 +46,8 @@ export type CampaignDetail = {
   inviteCode?: string;
   /** When the master archived it; null while it is open. An archived campaign is read-only. */
   archivedAt: string | null;
+  /** The private training table: not listed, not joinable, and cleaned up on its own. */
+  training: boolean;
 };
 
 export type CreatedCampaign = CampaignDetail & { inviteCode: string };

@@ -117,4 +117,26 @@ export const ConvidadoNaMesa: Story = {
   },
 };
 
+export const TreinoOpcional: Story = {
+  name: 'Treino opcional depois do caminho',
+  args: {
+    steps: [
+      { id: 'sign-in', done: true },
+      { id: 'join', done: true },
+      { id: 'character', done: true },
+      { id: 'roll', done: true },
+      { id: 'train', done: false, optional: true },
+    ],
+  },
+  play: async ({ canvasElement, args }) => {
+    for (const region of within(canvasElement).getAllByRole('region', { name: /^Tema / })) {
+      const canvas = within(region);
+      await expect(canvas.getByText('Primeiros passos, 4 de 4')).toBeVisible();
+      await expect(canvas.getByText('Opcional')).toBeVisible();
+      await userEvent.click(canvas.getByRole('button', { name: 'Treinar um combate' }));
+    }
+    await expect(args.onStart).toHaveBeenCalledWith('train');
+  },
+};
+
 export const SoLeitura: Story = { name: 'Só leitura', args: { onStart: undefined, onDismiss: undefined } };

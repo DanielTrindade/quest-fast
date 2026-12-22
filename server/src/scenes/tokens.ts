@@ -18,6 +18,7 @@ import type { Viewer } from '../events/hub.ts';
 import { shortText } from '../validation.ts';
 import type { HeldLock } from './locks.ts';
 import { isArchived } from '../campaigns/archive-gate.ts';
+import { maybeCompleteTraining } from '../training/service.ts';
 import { moveRule, publishEncounter, spendMove } from './fight.ts';
 import { fogOf, ownsToken, tokenVisibleTo, type LoadedScene, type LoadedToken } from './projection.ts';
 import {
@@ -170,6 +171,7 @@ async function change(
       const current = findScene(c, tx);
       run(tx, current, body);
       bumpVersion(tx, current.scene.id);
+      maybeCompleteTraining(tx, c.var.campaignId, c.var.user.id);
       return loadScene(scopeOf(c), tx, current.scene.id)!;
     });
     after?.();
@@ -248,6 +250,7 @@ export function settleAbandonedLock(deps: Deps, lock: HeldLock) {
       tx.update(tokens).set(position).where(eq(tokens.id, token.row.id)).run();
     }
     bumpVersion(tx, current.scene.id);
+    maybeCompleteTraining(tx, lock.campaignId, lock.userId);
     return loadScene(scope, tx, current.scene.id);
   });
   if (loaded) publishScene(deps, lock.campaignId, loaded);

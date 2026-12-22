@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { PutObjectCommand } from '@aws-sdk/client-s3';
 import { readEnv } from '../env.ts';
-import { createR2AssetStore, type R2Config } from './store.ts';
+import { createDiskAssetStore, createR2AssetStore, type R2Config } from './store.ts';
 
 const CONFIG: R2Config = {
   accountId: 'account',
@@ -54,6 +54,14 @@ test('an R2 upload puts the bytes in the bucket under the campaign path', async 
 test('an R2 URL is the public base plus the stored path', () => {
   const store = createR2AssetStore(CONFIG, fakeClient().client);
   assert.equal(store.urlFor('campaigns/c/a.png'), 'https://cdn.example.com/campaigns/c/a.png');
+});
+
+test('the training map is a static SPA path in every store', () => {
+  const r2 = createR2AssetStore(CONFIG, fakeClient().client);
+  assert.equal(r2.urlFor('training/table-map.jpg'), '/training/table-map.jpg');
+  const disk = createDiskAssetStore('unused');
+  assert.equal(disk.urlFor('training/table-map.jpg'), '/training/table-map.jpg');
+  assert.equal(disk.urlFor('campaigns/c/a.png'), '/uploads/campaigns/c/a.png');
 });
 
 test('an accepted public URL keeps the stored path in the pathname', async () => {

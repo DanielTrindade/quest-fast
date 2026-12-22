@@ -51,7 +51,9 @@ export const users = sqliteTable(
     onboarding: text('onboarding', { mode: 'json' })
       .$type<OnboardingState>()
       .notNull()
-      .default({ role: null, tourCompletedAt: null, hintsSeen: [], inviteSharedAt: null }),
+      // Kept as the historical default: changing it makes drizzle rebuild users,
+      // which fires ON DELETE CASCADE on every table that references it.
+      .default({ role: null, tourCompletedAt: null, hintsSeen: [], inviteSharedAt: null } as unknown as OnboardingState),
     createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(now),
     updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull().default(now),
   },
@@ -91,9 +93,21 @@ export const campaigns = sqliteTable(
      * writes to it but (un)archiving, leaving and removing a member (#197).
      */
     archivedAt: integer('archived_at', { mode: 'timestamp' }),
+    /**
+     * The account that owns a training table (#206); null for every real
+     * campaign. The partial unique index guarantees at most one per account.
+     */
+    trainingUserId: text('training_user_id').references(() => users.id, { onDelete: 'cascade' }),
+    /** Last touch of a training table, for the seven-day inactivity sweep. */
+    lastActivityAt: integer('last_activity_at', { mode: 'timestamp' }),
     createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(now),
   },
-  (table) => [uniqueIndex('campaigns_invite_code_idx').on(table.inviteCode)],
+  (table) => [
+    uniqueIndex('campaigns_invite_code_idx').on(table.inviteCode),
+    uniqueIndex('campaigns_training_user_idx')
+      .on(table.trainingUserId)
+      .where(sql`training_user_id IS NOT NULL`),
+  ],
 );
 
 /**

@@ -44,7 +44,7 @@ test('without a session the onboarding answers 401', async () => {
 test('a new account has not seen the tour and has only signed in', async () => {
   const { lia } = await setup();
   const state = await read(lia);
-  assert.deepEqual(state.onboarding, { role: null, tourCompletedAt: null, hintsSeen: [], inviteSharedAt: null });
+  assert.deepEqual(state.onboarding, { role: null, tourCompletedAt: null, hintsSeen: [], inviteSharedAt: null, trainingCompletedAt: null });
   assert.deepEqual(done(state), ['sign-in']);
   assert.equal(state.playerCampaignId, null);
   assert.equal(state.masterCampaignId, null);
@@ -57,7 +57,7 @@ test('finishing the tour stores the role and survives a new read', async () => {
   const state = await read(lia);
   assert.equal(state.onboarding.role, 'master');
   assert.ok(state.onboarding.tourCompletedAt);
-  assert.deepEqual(state.steps.map((step) => step.id), ['sign-in', 'create-campaign', 'invite', 'scene']);
+  assert.deepEqual(state.steps.map((step) => step.id), ['sign-in', 'create-campaign', 'invite', 'scene', 'train']);
 });
 
 test('a hint is marked once, and restarting the tour brings it back', async () => {
@@ -79,13 +79,13 @@ test('an invalid patch is refused without changing anything', async () => {
     assert.equal(response.status, 422);
     assert.match((await body<{ error: string }>(response)).error, /onboarding/);
   }
-  assert.deepEqual((await read(lia)).onboarding, { role: null, tourCompletedAt: null, hintsSeen: [], inviteSharedAt: null });
+  assert.deepEqual((await read(lia)).onboarding, { role: null, tourCompletedAt: null, hintsSeen: [], inviteSharedAt: null, trainingCompletedAt: null });
 });
 
 test('one account cannot change another account onboarding', async () => {
   const { lia, rafael } = await setup();
   await patch(rafael, { role: 'player', tourCompleted: true, hintSeen: 'first-steps' });
-  assert.deepEqual((await read(lia)).onboarding, { role: null, tourCompletedAt: null, hintsSeen: [], inviteSharedAt: null });
+  assert.deepEqual((await read(lia)).onboarding, { role: null, tourCompletedAt: null, hintsSeen: [], inviteSharedAt: null, trainingCompletedAt: null });
 });
 
 test('the steps follow what each account did, and only that', async () => {

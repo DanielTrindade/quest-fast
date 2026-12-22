@@ -517,6 +517,7 @@ export {
   ONBOARDING_HINTS,
   ONBOARDING_ROLES,
   applyOnboardingPatch,
+  effectiveOnboardingRole,
   firstSteps,
   isOnboardingHint,
   isOnboardingRole,
@@ -531,4 +532,15 @@ export {
   type OnboardingRole,
   type OnboardingState,
 } from './onboarding.ts';
+export {
+  NO_TRAINING_FACTS,
+  TRAINING_STEP_IDS,
+  trainingComplete,
+  trainingStepIds,
+  trainingSteps,
+  type TrainingFacts,
+  type TrainingStatus,
+  type TrainingStep,
+  type TrainingStepId,
+} from './training.ts';
 export type { OnboardingResponse } from './api.ts';
