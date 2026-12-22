@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, waitFor, within, type Mock } from 'storybook/test';
+import { expect, fn, spyOn, userEvent, waitFor, within, type Mock } from 'storybook/test';
 import type { TokenView } from '@quest-fast/shared';
 import { MapCanvas, type MapCanvasProps } from '../components/MapCanvas';
 import { Button } from '../components/ui/button';
@@ -884,13 +884,13 @@ export const ReguaGuardada: Story = {
   },
 };
 
-/** The master trying another grid out, with twice the cell, and saving it. */
+/** The master trying another grid out, with twice the cell; it is saved elsewhere, so the grid drawn here never changes. */
 function GridDraft(props: MapCanvasProps) {
   const [saved, setSaved] = useState(false);
-  const draft = { ...props.grid, cellSize: props.grid.cellSize * 2 };
+  const [draft] = useState(() => ({ ...props.grid, cellSize: props.grid.cellSize * 2 }));
   return (
     <div className="grid h-full grid-rows-[auto_minmax(0,1fr)] gap-2">
-      <Button variant="secondary" size="sm" className="justify-self-start" onClick={() => setSaved(true)}>Salvar</Button>
+      <Button variant="secondary" size="sm" className="justify-self-start" onClick={() => setSaved(true)}>Salvar em outra aba</Button>
       <TokenMap {...props} master grid={draft} rulerGrid={saved ? draft : props.grid} />
     </div>
   );
@@ -908,9 +908,15 @@ export const ReguaComRascunhoDeGrid: Story = {
     const bar = within(await map.findByRole('group', { name: 'Régua' }));
     await expect(bar.getByText('4 casas, 6 m')).toBeInTheDocument();
     await expect(args.onRulerPreview).toHaveBeenLastCalledWith([cell(2, 3), cell(6, 3)], true);
-    // Saved with the ruler still on the map, it counts anew.
-    await userEvent.click(within(region!).getByRole('button', { name: 'Salvar' }));
-    await expect(bar.getByText('2 casas, 3 m')).toBeInTheDocument();
+    // Saved with the ruler still on the map, it counts anew: in the bar, and beside the path on the canvas.
+    const written = spyOn(CanvasRenderingContext2D.prototype, 'fillText');
+    try {
+      await userEvent.click(within(region!).getByRole('button', { name: 'Salvar em outra aba' }));
+      await expect(bar.getByText('2 casas, 3 m')).toBeInTheDocument();
+      await waitFor(() => expect(written).toHaveBeenCalledWith('2 casas, 3 m', expect.any(Number), expect.any(Number)));
+    } finally {
+      written.mockRestore();
+    }
   },
 };
 

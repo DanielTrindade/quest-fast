@@ -49,6 +49,10 @@ export function useRulerLayer(options: {
     latest.current = options;
   });
 
+  // Another grid counts anew the paths on the map, ours and the others'. The
+  // canvas draws on its own when its grid changes, but a draft holds that one still.
+  useEffect(() => requestDraw(), [grid, requestDraw]);
+
   /** The path on the map now, the corners the drag extends, and the path as it was before the press. */
   const path = useRef(NO_POINTS);
   const settled = useRef(NO_POINTS);
