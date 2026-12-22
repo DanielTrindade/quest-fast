@@ -164,6 +164,22 @@ test('hiding an area\'s place after it was seen still lets its clear through', a
   });
 });
 
+test('clearing a reference area after its scene was closed tells nobody', async () => {
+  await withSockets(async (s, { lia, rafael }) => {
+    const { scene: next } = await scene(s, false);
+    const { scene: closed } = await scene(s);
+    const toPlayer = previews(rafael);
+    lia.send(JSON.stringify({ type: 'area.preview', sceneId: closed.id, area: sphere(100, 100), done: true }));
+    await until(() => toPlayer.length === 1);
+    await send(s.master, `${s.root}/scenes/active`, 'PUT', { sceneId: next.id });
+    lia.send(JSON.stringify({ type: 'area.preview', sceneId: closed.id, area: null, done: false }));
+    // The next one the player gets: a leaked clear would have come first.
+    lia.send(JSON.stringify({ type: 'area.preview', sceneId: next.id, area: sphere(200, 200), done: false }));
+    await until(() => toPlayer.length > 1);
+    assert.equal(toPlayer[1]!.sceneId, next.id);
+  });
+});
+
 test('the fog is checked where the area goes out, kept on the map', async () => {
   await withSockets(async (s, { lia, rafael }) => {
     const { scene: opened, path } = await scene(s);

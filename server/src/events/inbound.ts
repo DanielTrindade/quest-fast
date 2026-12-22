@@ -99,8 +99,8 @@ export function receiveFrom(
   };
 }
 
-/** The last area relayed: its scene, its author's name and who could see it then. */
-type PreviewState = { last: { sceneId: string; name: string; canSee: (viewer: Viewer) => boolean } | null };
+/** The last area relayed: its scene and who could see it then. */
+type PreviewState = { last: { sceneId: string; canSee: (viewer: Viewer) => boolean } | null };
 
 /**
  * Relays a reference area to whoever may see it, the sender excepted, with
@@ -117,23 +117,18 @@ function relayPreview(
   state: PreviewState,
 ) {
   const { sceneId, area, done } = message;
-  const publish = (shown: typeof area, { name, canSee }: NonNullable<PreviewState['last']>) =>
-    deps.hub.publishAreaPreview(
-      connection.campaignId,
-      { sceneId, by: { userId: connection.userId, name }, area: shown, done, ts: Date.now() },
-      canSee,
-      connection.socket,
-    );
-  if (!area) {
-    const { last } = state;
-    if (last?.sceneId !== sceneId) return;
-    state.last = null;
-    publish(null, last);
-    return;
-  }
+  // A clear too: nobody hears of a scene that is no longer open.
   const audience = previewAudience(deps.db, connection, sceneId);
   if (!audience) return;
-  const at = clampToMap(area.x, area.y, audience.map.width, audience.map.height);
-  state.last = { sceneId, name: audience.name, canSee: audience.canSeeAt(at) };
-  publish({ ...area, ...at }, state.last);
+  const shown = area && { ...area, ...clampToMap(area.x, area.y, audience.map.width, audience.map.height) };
+  const { last } = state;
+  state.last = shown && { sceneId, canSee: audience.canSeeAt(shown) };
+  const told = state.last ?? last;
+  if (told?.sceneId !== sceneId) return;
+  deps.hub.publishAreaPreview(
+    connection.campaignId,
+    { sceneId, by: { userId: connection.userId, name: audience.name }, area: shown, done, ts: Date.now() },
+    told.canSee,
+    connection.socket,
+  );
 }
