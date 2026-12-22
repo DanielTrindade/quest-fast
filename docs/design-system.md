@@ -431,3 +431,28 @@ O primeiro acesso ensina pela ação, nas telas de verdade: boas-vindas com uma 
 - **Dica da primeira visita (`ScreenHint`).** Continua para o que se entende olhando, não fazendo: a Mesa do mestre (turno, mapa e grupo, com o Chat) e o Mundo (o que cada aba guarda e quem vê cada entrada; para o jogador, uma parada só). O jogador aprende a Mesa pela tarefa da rolagem. Cartão fixo no canto, que primeiro oferece o passeio e depois aponta uma parte por vez, sem escurecer a tela.
 - **Primeira rolagem (`FeedEventCard`, `firstRoll`).** A rolagem que completa o passo ganha, uma vez e só nesta aba, uma borda em `success` e a linha "Sua primeira rolagem na mesa". É o momento em que o produto faz sentido; leva uma marca discreta, sem confete.
 - **Movimento (Emil Kowalski).** Raro e de primeira vez: a dica-tarefa e a marca da primeira rolagem entram com 4 px de subida e opacidade em `--duration-settle` (`starting:`), o anel enche em 700 ms com `ease-settle` e o check do passo aparece sem atraso. Escolher um cartão só desloca a seta 2 px. Só `transform` e `opacity`, e nada disso anima com movimento reduzido.
+
+## Recompensas (14 de dezembro de 2026)
+
+A #189 põe a distribuição de XP ou marcos e de tesouro no Preparo do mestre
+(story em `Componentes/Recompensas`) e avisa a evolução pendente na ficha
+(story em `Componentes/Aviso de evolução`). Nenhum token novo.
+
+- **`RewardDistributionForm`** é a ação em duas etapas: editar e revisar. A
+  primeira escolhe personagens (com nível, XP e marcos pendentes), o tipo de
+  recompensa (XP, Marco ou Só tesouro), o total de moedas por denominação e os
+  itens com destinatário. "Ver prévia" valida com o mesmo parser do servidor e
+  mostra o que vai mudar: XP atual → novo e selo quando alcança o próximo
+  nível ou para no teto de XP, marcos que ficarão pendentes, divisão por denominação com a sobra
+  explícita para o baú e itens por destinatário. "Confirmar distribuição" só
+  então envia o pedido com o UUID do cliente; erro do servidor aparece na
+  prévia sem perder os dados.
+- **`AdvancementNotice`** aparece no topo da ficha somente quando o XP alcança
+  o limiar 5e do próximo nível ou há marco pendente de evolução. O texto diz
+  que o nível não sobe sozinho; o dono sobe o nível na ficha e o marco é
+  consumido.
+- **Feed:** `FeedEventCard` ganhou o cartão `reward.distributed` com as linhas
+  de XP ou marco, moedas (total, parte de cada personagem e sobra) e itens.
+- Textos longos de personagem, itens e notas quebram em qualquer ponto; as
+  grades de moedas e campos são as mesmas do inventário, em `auto-fit`, para
+  caberem em 320 px.

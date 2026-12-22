@@ -409,8 +409,8 @@ const huge: Dataset = {
 const DATASETS: Record<DataState, Dataset> = { demo, worst, empty, one, huge };
 
 function summary(sheet: CharacterSheet): CharacterSummary {
-  const { id, name, race, class: className, level, ownerId, ownerName, avatarUrl, hp, hpCurrent, hpTemp, ac, active } = sheet;
-  return { id, name, race, class: className, level, ownerId, ownerName, avatarUrl, hp, hpCurrent, hpTemp, ac, active };
+  const { id, name, race, class: className, level, experience, pendingMilestones, ownerId, ownerName, avatarUrl, hp, hpCurrent, hpTemp, ac, active } = sheet;
+  return { id, name, race, class: className, level, experience, pendingMilestones, ownerId, ownerName, avatarUrl, hp, hpCurrent, hpTemp, ac, active };
 }
 
 function statblockSummary({ id, name, size, creatureType, challengeRating, ac, hpAverage, hpFormula }: Statblock): StatblockSummary {

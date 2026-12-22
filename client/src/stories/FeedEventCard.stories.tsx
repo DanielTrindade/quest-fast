@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, fn, userEvent, within } from 'storybook/test';
-import type { CampaignArchivePayload, CampaignArchiveSessionEvent, CombatSessionEvent, RollSessionEvent, SessionEvent, SpellCastPayload, SpellCastSessionEvent, UnknownSessionEvent } from '@quest-fast/shared';
+import type { CampaignArchivePayload, CampaignArchiveSessionEvent, CombatSessionEvent, RewardDistributedSessionEvent, RollSessionEvent, SessionEvent, SpellCastPayload, SpellCastSessionEvent, UnknownSessionEvent } from '@quest-fast/shared';
 import { FeedEventCard } from '../components/FeedEventCard';
 
 const roll: RollSessionEvent = {
@@ -151,6 +151,27 @@ const archivedBy = (id: string, kind: CampaignArchivePayload['kind']): CampaignA
   id, campaignId: 'c1', userId: 'u1', userName: 'Lia Martins', secret: false, createdAt: '2026-12-01T21:00:00.000Z', type: kind, payload: { kind },
 });
 const ritualCast = castAt('s2', { spellName: 'Detectar Magia', circle: null });
+const emptyCoins = { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 };
+const reward: RewardDistributedSessionEvent = {
+  id: 'r1', campaignId: 'phandalin', userId: 'lia', userName: 'Lia Martins', secret: false,
+  type: 'reward.distributed', createdAt: '2026-12-14T21:00:00.000Z',
+  payload: {
+    kind: 'reward.distributed',
+    characters: [{ id: 'kaelen', name: 'Kaelen' }, { id: 'mira', name: 'Mira' }],
+    reward: { kind: 'xp', xp: 300 },
+    coins: {
+      total: { ...emptyCoins, gp: 101 },
+      share: { ...emptyCoins, gp: 50 },
+      remainder: { ...emptyCoins, gp: 1 },
+    },
+    items: [{ name: 'Poção de cura', quantity: 2, note: 'Vermelha', characterId: 'kaelen', characterName: 'Kaelen' }],
+  },
+};
+const rewardMilestone: RewardDistributedSessionEvent = {
+  ...reward,
+  id: 'r2',
+  payload: { ...reward.payload, reward: { kind: 'milestone', milestone: 'Derrotaram o dragão' }, coins: null, items: [] },
+};
 
 /** Checks the sentence the first theme frame shows. */
 function reads(text: string): Story['play'] {
@@ -445,3 +466,19 @@ export const ConjuracaoRitual: Story = {
 };
 export const MesaArquivada: Story = { name: 'Mesa arquivada', args: { event: archivedBy('a1', 'campaign.archived') }, play: reads('Lia Martins arquivou a mesa: agora ela é só leitura.') };
 export const MesaReaberta: Story = { name: 'Mesa reaberta', args: { event: archivedBy('a2', 'campaign.unarchived') }, play: reads('Lia Martins reabriu a mesa.') };
+export const Recompensas: Story = {
+  name: 'Recompensas distribuídas',
+  args: { event: reward },
+  play: async ({ canvasElement }) => {
+    const [region] = within(canvasElement).getAllByRole('region', { name: /^Tema / });
+    const card = within(region!);
+    await expect(card.getByText('Lia Martins distribuiu 300 XP para Kaelen e Mira.')).toBeVisible();
+    await expect(card.getByText(/Moedas: 101 PO no total; 50 PO para cada personagem; sobra de 1 PO/)).toBeVisible();
+    await expect(card.getByText('Item: Poção de cura ×2 para Kaelen (Vermelha).')).toBeVisible();
+  },
+};
+export const MarcoRegistrado: Story = {
+  name: 'Marco registrado',
+  args: { event: rewardMilestone },
+  play: reads('Lia Martins registrou o marco “Derrotaram o dragão” para Kaelen e Mira.'),
+};

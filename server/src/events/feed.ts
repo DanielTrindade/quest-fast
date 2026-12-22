@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { sessionEvents, users, type Db } from '@quest-fast/db';
-import type { CampaignArchivePayload, CampaignArchiveSessionEvent, CombatPayload, CombatSessionEvent, RollPayload, RollSessionEvent, SessionEvent, SpellCastPayload, SpellCastSessionEvent } from '@quest-fast/shared';
+import type { CampaignArchivePayload, CampaignArchiveSessionEvent, CombatPayload, CombatSessionEvent, RewardDistributedPayload, RewardDistributedSessionEvent, RollPayload, RollSessionEvent, SessionEvent, SpellCastPayload, SpellCastSessionEvent } from '@quest-fast/shared';
 import { redactEvent } from './redact.ts';
 
 /**
@@ -123,6 +123,28 @@ export function recordCampaignArchiveEvent(
     secret: row.secret,
     createdAt: row.createdAt.toISOString(),
     type: input.payload.kind,
+    payload: input.payload,
+  };
+}
+
+/** The master distributed XP or a milestone, coins and items; the whole table reads it. */
+export function recordRewardEvent(
+  db: Pick<Db, 'insert'>,
+  input: { campaignId: string; userId: string; userName: string; payload: RewardDistributedPayload },
+): RewardDistributedSessionEvent {
+  const row = db
+    .insert(sessionEvents)
+    .values({ id: randomUUID(), campaignId: input.campaignId, userId: input.userId, type: 'reward.distributed', secret: false, payload: input.payload })
+    .returning()
+    .get();
+  return {
+    id: row.id,
+    campaignId: row.campaignId,
+    userId: row.userId,
+    userName: input.userName,
+    secret: row.secret,
+    createdAt: row.createdAt.toISOString(),
+    type: 'reward.distributed',
     payload: input.payload,
   };
 }

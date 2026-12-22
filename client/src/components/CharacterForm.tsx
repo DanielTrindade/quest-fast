@@ -46,6 +46,7 @@ import { ABILITY_LABELS, SKILL_LABELS } from '../lib/5e';
 import { ARMOR_TRAINING_LABELS, COIN_LABELS, SIZE_LABELS, circleLabel, signedBonus } from '../lib/sheet-labels';
 import { newRowId, numberValue, toAttackInputs, toFormAttacks } from '../lib/form-attacks';
 import { formCoins } from '../lib/form-coins';
+import { formExperience } from '../lib/form-experience';
 import { abilitiesGrid, checkChip, fieldset, fileButton, form, formTabs, grid2, grid3, itemCard, itemHead, legendNote, lock } from './form-styles';
 import { checkLabel } from './ui/segmented';
 
@@ -139,7 +140,7 @@ const ATTUNED_SLOTS = ['attuned-1', 'attuned-2', 'attuned-3'] as const;
  */
 type SheetDraft = Omit<
   CharacterSheet,
-  'id' | 'campaignId' | 'ownerId' | 'ownerName' | 'hpCurrent' | 'hpTemp' | 'hitDiceSpent' | 'deathSaves' | 'heroicInspiration' | 'conditions' | 'concentrating' | 'active' | 'avatarUrl' | 'attacks'
+  'id' | 'campaignId' | 'ownerId' | 'ownerName' | 'hpCurrent' | 'hpTemp' | 'hitDiceSpent' | 'deathSaves' | 'heroicInspiration' | 'conditions' | 'concentrating' | 'active' | 'avatarUrl' | 'pendingMilestones' | 'attacks'
 > & { attacks: ImportedAttack[] };
 
 function draftFromImport({ spellSlotTotals, ...imported }: ImportedSheet): SheetDraft {
@@ -705,6 +706,7 @@ export function CharacterForm({ campaignId, character, onSaved, onSaveError, onR
   };
 
   const coinFields = formCoins(state.coins, character?.coins ?? null);
+  const experience = formExperience(state.experience, character?.experience ?? null);
   const buildInput = (): CharacterInput => ({
     name: state.name.trim(),
     race: state.race.trim(),
@@ -713,7 +715,7 @@ export function CharacterForm({ campaignId, character, onSaved, onSaveError, onR
     background: state.background.trim(),
     alignment: state.alignment.trim(),
     level: Number(state.level),
-    experience: numberValue(state.experience),
+    ...(experience === undefined ? {} : { experience }),
     size: state.size,
     abilityScores: Object.fromEntries(
       ABILITIES.map((ability) => [ability, Number(state.abilityScores[ability])]),

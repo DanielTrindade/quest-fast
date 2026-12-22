@@ -78,8 +78,8 @@ export const worstCase: MyCharacter = {
 export const myCharacters: MyCharacter[] = [hazin, elara, tobias];
 
 export function partyMember(sheet: MyCharacter): CharacterSummary {
-  const { id, name, race, class: className, level, ownerId, ownerName, avatarUrl, hp, hpCurrent, hpTemp, ac, active } = sheet;
-  return { id, name, race, class: className, level, ownerId, ownerName, avatarUrl, hp, hpCurrent, hpTemp, ac, active };
+  const { id, name, race, class: className, level, experience, pendingMilestones, ownerId, ownerName, avatarUrl, hp, hpCurrent, hpTemp, ac, active } = sheet;
+  return { id, name, race, class: className, level, experience, pendingMilestones, ownerId, ownerName, avatarUrl, hp, hpCurrent, hpTemp, ac, active };
 }
 
 export const party: CharacterSummary[] = [

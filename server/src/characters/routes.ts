@@ -12,6 +12,7 @@ import {
   abilityModifier,
   applyCoinDelta,
   coinChangeMessage,
+  consumePendingMilestones,
   emptyCoins,
   parseCoinDelta,
   emptySpellSlots,
@@ -451,6 +452,8 @@ function toSummary(row: {
   race: string;
   class: string;
   level: number;
+  experience: number;
+  pendingMilestones: number;
   hp: number;
   hpCurrent: number;
   hpTemp: number;
@@ -466,6 +469,8 @@ function toSummary(row: {
     race: row.race,
     class: row.class,
     level: row.level,
+    experience: row.experience,
+    pendingMilestones: row.pendingMilestones,
     ownerId: row.ownerId,
     ownerName: row.ownerName,
     avatarUrl: avatarUrl(store, row.avatarPath),
@@ -603,6 +608,8 @@ export function characterRoutes() {
         race: characters.race,
         class: characters.class,
         level: characters.level,
+        experience: characters.experience,
+        pendingMilestones: characters.pendingMilestones,
         hp: characters.hp,
         hpCurrent: characters.hpCurrent,
         hpTemp: characters.hpTemp,
@@ -687,11 +694,13 @@ export function characterRoutes() {
           coins = sent.coins;
         }
         const { coins: _coins, ...officialWithoutCoins } = officialColumns(official);
+        const pendingMilestones = consumePendingMilestones(current.pendingMilestones, current.level, core.level);
         tx.update(characters)
           .set({
             ...core,
             ...officialWithoutCoins,
             ...(coins === undefined ? {} : { coins }),
+            pendingMilestones,
             hpCurrent: fitted.hpCurrent,
             hitDiceSpent: fitted.hitDiceSpent,
             spellSlots: fitted.spellSlots,

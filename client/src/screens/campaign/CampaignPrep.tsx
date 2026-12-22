@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/button';
 import { CampaignPage } from './CampaignPage';
 import { useCampaignScreen } from './campaign-screen';
 import { CombatSection } from './CombatSection';
+import { RewardsSection } from './RewardsSection';
 import { ScenesSection } from './ScenesSection';
 import { TaskHint } from '../../components/TaskHint';
 import { tourOpen, useOnboarding, useUpdateOnboarding } from '../../hooks/useOnboarding';
@@ -76,6 +77,7 @@ export function CampaignPrep({ campaignId }: { campaignId: string }) {
         <div className="grid min-w-0 gap-10">
           <PrepScenes campaignId={campaignId} />
           <CombatSection campaignId={campaignId} isMaster currentUserId={currentUserId} view="prep" />
+          <RewardsSection campaignId={campaignId} />
         </div>
       )}
     </CampaignPage>
