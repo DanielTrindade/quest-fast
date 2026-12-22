@@ -471,7 +471,10 @@ Medir um caminho no mapa no padrão 5e, com curvas, à vista da mesa
 2. **Componentes — entregue.** O desenho no `MapCanvas` (pressionar e arrastar
    mede, pressionar de novo faz uma curva), a barra com a medida e a
    ferramenta "Medir distância".
-3. **Tela.** A ferramenta na Mesa, com a régua dos outros ao vivo.
+3. **Tela — entregue.** "Medir distância" ao lado do mapa, para todos, com a
+   régua dos outros ao vivo. Uma ferramenta na mão por vez: pegar a régua
+   guarda a de área e a de fog, e o contrário também. O `verify:group` mede
+   com mestre e jogador, inclusive sob o fog.
 
 ### Fechamento do MVP
 
@@ -490,7 +493,7 @@ Ordem revista em 2026-12-13 a partir da combinada em 2026-12-09, cada entrega
 com spec própria:
 
 1. Arquivar campanha (#197) — entregue.
-2. Régua (#193) — em entrega, veja [Régua no mapa](#régua-no-mapa).
+2. Régua (#193) — entregue, veja [Régua no mapa](#régua-no-mapa).
 3. O mestre durante a sessão: painel do grupo (#185) e a área pré-selecionar
    os alvos (#196).
 4. Campo de batalha: ping e desenho (#195) e tamanho de criatura (#194). Antes

@@ -1,5 +1,5 @@
 import { useContext, useId, useMemo, useRef, useState, type RefObject } from 'react';
-import { Broadcast, CaretDown, Cloud, GridFour, MapPin, Ruler, XCircle } from '@phosphor-icons/react';
+import { BoundingBox, Broadcast, CaretDown, Cloud, GridFour, MapPin, XCircle } from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { GridSettings as Grid, SceneView, TokenView } from '@quest-fast/shared';
 import { AreaList } from '../../components/AreaList';
@@ -8,6 +8,7 @@ import { Button } from '../../components/Button';
 import { FogToolbar } from '../../components/FogToolbar';
 import { GridSettings } from '../../components/GridSettings';
 import { MapCanvas, type MapCanvasHandle } from '../../components/MapCanvas';
+import { RulerTool } from '../../components/RulerTool';
 import { Surface } from '../../components/Surface';
 import { TokenList } from '../../components/TokenList';
 import { useCampaignChannel } from '../../hooks/useCampaignSocket';
@@ -31,6 +32,7 @@ import { TokenVitalsPanel } from './TokenVitalsPanel';
 import { useAreaControls, type AreaControls } from './useAreaControls';
 import { useFogControls, type FogControls } from './useFogControls';
 import { useFight, type Fight } from './useFight';
+import { useRulerControls, type RulerControls } from './useRulerControls';
 import { useTokenMoves } from './useTokenMoves';
 
 type OpenPanel = 'grid' | 'tokens' | 'fog';
@@ -112,16 +114,14 @@ function FogPanel({ id, scene, fog }: { id: string; scene: SceneView; fog: FogCo
 }
 
 /**
- * The area templates beside the map, for everyone at the table: the tools
- * behind a disclosure (most of the session nobody draws), and the list of
- * the scene's persistent areas.
+ * The ruler and the area templates beside the map, for everyone at the
+ * table: the area tools behind a disclosure (most of the session nobody
+ * draws), and the list of the scene's persistent areas.
  */
-function AreasPanel({ scene, areas, isMaster, viewerId, selected, onDraw }: {
-  scene: SceneView; areas: AreaControls; isMaster: boolean; viewerId: string | null;
+function MeasurePanel({ scene, ruler, areas, isMaster, viewerId, selected }: {
+  scene: SceneView; ruler: RulerControls; areas: AreaControls; isMaster: boolean; viewerId: string | null;
   /** The selected token, when the viewer may anchor an area on it. */
   selected: TokenView | null;
-  /** The tool came into hand: the fog's goes away. */
-  onDraw: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const toolsId = useId();
@@ -131,21 +131,19 @@ function AreasPanel({ scene, areas, isMaster, viewerId, selected, onDraw }: {
   );
   return (
     <Surface className="grid min-w-0 gap-3 self-start">
+      <RulerTool measuring={ruler.measuring} onMeasuringChange={ruler.setMeasuring} shared={scene.active} fogged={isMaster && scene.fog.enabled} />
       <Button variant="secondary" aria-expanded={open} aria-controls={toolsId} className="justify-between"
         onClick={() => {
           if (open) areas.putAway();
           setOpen(!open);
         }}>
-        <span className="inline-flex items-center gap-2"><Ruler size={18} aria-hidden="true" /> Marcar área</span>
+        <span className="inline-flex items-center gap-2"><BoundingBox size={18} aria-hidden="true" /> Marcar área</span>
         <CaretDown size={16} aria-hidden="true" className={cn('transition-transform duration-(--duration-quick) ease-settle', open && 'rotate-180')} />
       </Button>
       <div id={toolsId} hidden={!open}>
         {open && (
           <AreaToolbar draft={areas.draft} onDraftChange={areas.setDraft} drawing={areas.drawing} master={isMaster}
-            onDrawingChange={(drawing) => {
-              if (drawing) onDraw();
-              areas.setDrawing(drawing);
-            }}
+            onDrawingChange={areas.setDrawing}
             anchor={selected?.name ?? null}
             onAnchor={selected ? () => areas.anchorOn(selected.id, selected) : undefined}
             busy={areas.busy} error={areas.error} />
@@ -312,24 +310,48 @@ function stageLayout({ fullscreen, isMaster, mapClassName, name, panel }: {
 }
 
 /**
- * The two drawing tools of the stage, one in hand at a time: the fog's puts
- * the area's away, and the other way round. The area may follow the
+ * The drawing tools of the stage, one in hand at a time: the fog's, the
+ * area's and the ruler; taking one puts the others away. The area may follow the
  * selected token when the viewer may anchor on it (the master any, a player
  * their own character).
  */
 function useDrawingTools(campaignId: string, scene: SceneView, isMaster: boolean, viewerId: string | null, selectedId: string | null) {
   const fog = useFogControls(campaignId, scene, isMaster);
   const areas = useAreaControls(campaignId, scene, isMaster);
+  const ruler = useRulerControls(scene);
   const fogControls: FogControls = {
     ...fog,
     setTool: (tool) => {
-      if (tool) areas.putAway();
+      if (tool) {
+        areas.putAway();
+        ruler.setMeasuring(false);
+      }
       fog.setTool(tool);
+    },
+  };
+  const areaControls: AreaControls = {
+    ...areas,
+    setDrawing: (drawing) => {
+      if (drawing) {
+        fog.setTool(null);
+        ruler.setMeasuring(false);
+      }
+      areas.setDrawing(drawing);
+    },
+  };
+  const rulerControls: RulerControls = {
+    ...ruler,
+    setMeasuring: (measuring) => {
+      if (measuring) {
+        fog.setTool(null);
+        areas.putAway();
+      }
+      ruler.setMeasuring(measuring);
     },
   };
   const selected = scene.tokens.find((token) => token.id === selectedId) ?? null;
   const own = selected?.kind === 'character' && selected.ownerId === viewerId;
-  return { fog, fogControls, areas, anchorable: selected && (isMaster || own) ? selected : null };
+  return { fog, fogControls, areas: areaControls, ruler: rulerControls, anchorable: selected && (isMaster || own) ? selected : null };
 }
 
 /**
@@ -380,7 +402,7 @@ export function SceneStage({ campaignId, scene, isMaster, mapClassName, allowFul
   const [preview, setPreview] = useState<{ key: string; grid: Grid } | null>(null);
   const previewKey = `${scene.id}:${switches}`;
   const shownGrid = preview?.key === previewKey ? preview.grid : scene.grid;
-  const { fog, fogControls, areas, anchorable } = useDrawingTools(campaignId, scene, isMaster, viewerId, selectedId);
+  const { fog, fogControls, areas, ruler, anchorable } = useDrawingTools(campaignId, scene, isMaster, viewerId, selectedId);
   const toggle = (next: OpenPanel) => {
     if (panel === 'grid') setPreview(null);
     if (panel === 'fog') fog.putAway();
@@ -398,7 +420,7 @@ export function SceneStage({ campaignId, scene, isMaster, mapClassName, allowFul
     <>
       <MasterPanel panel={panel} panelIds={panelIds} campaignId={campaignId} scene={scene} mapRef={mapRef} fog={fogControls}
         onPreview={(grid) => setPreview(grid ? { key: previewKey, grid } : null)} />
-      <AreasPanel scene={scene} areas={areas} isMaster={isMaster} viewerId={viewerId} selected={anchorable} onDraw={() => fog.setTool(null)} />
+      <MeasurePanel scene={scene} ruler={ruler} areas={areas} isMaster={isMaster} viewerId={viewerId} selected={anchorable} />
       <TokenVitalsPanel key={selectedId} campaignId={campaignId} tokens={scene.tokens} selectedId={selectedId} isMaster={isMaster} viewerId={viewerId} />
       {fight && <FightTurn campaignId={campaignId} fight={fight} focus={focus} viewerId={viewerId} isMaster={isMaster} />}
       <TokenList tokens={scene.tokens} viewerId={viewerId} master={isMaster} fog={scene.fog} fightMarks={marks} selectedId={selectedId} onSelect={setSelected}
@@ -425,6 +447,7 @@ export function SceneStage({ campaignId, scene, isMaster, mapClassName, allowFul
             fog={scene.fog} fogLook={fog.look} fogTool={fog.tool} onFogShape={fog.apply}
             sceneId={scene.id} areas={scene.areas} areaTool={areas.tool} onAreaPreview={areas.preview} onAreaPlace={areas.place}
             areaPreviews={areas.previews} master={isMaster}
+            measuring={ruler.measuring} onRulerPreview={ruler.preview} rulerPreviews={ruler.previews}
             pendingMove={moves.pending} fightMarks={marks} attackRange={attackRange}
             stopAtLimit={(token) => stopsAtLimit(isMaster, fight?.fighterOf(token)?.id, fight?.encounter.activeCombatantId)}
             moveConfirm={{
