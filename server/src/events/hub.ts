@@ -66,6 +66,16 @@ export type EventHub = {
     canSee: (viewer: Viewer) => boolean,
     except?: WebSocket,
   ): void;
+  /**
+   * Relays the ruler's path someone measures to each connection whose viewer
+   * `canSee` it, but the one that sent it. Never saved.
+   */
+  publishRulerPreview(
+    campaignId: string,
+    preview: Omit<Extract<SocketMessage, { type: 'ruler.previewing' }>, 'type'>,
+    canSee: (viewer: Viewer) => boolean,
+    except?: WebSocket,
+  ): void;
   /** Sends `chat.message` to the whole room: every member reads the same chat. */
   publishChat(campaignId: string, message: ChatMessageView): void;
   /** Sends `chat.removed` to the whole room; the removed text is never sent again. */
@@ -174,6 +184,10 @@ export function createEventHub(): EventHub {
 
     publishAreaPreview(campaignId, preview, canSee, except) {
       send(campaignId, (connection) => (canSee(connection) ? { type: 'area.previewing', ...preview } : null), except);
+    },
+
+    publishRulerPreview(campaignId, preview, canSee, except) {
+      send(campaignId, (connection) => (canSee(connection) ? { type: 'ruler.previewing', ...preview } : null), except);
     },
 
     publishChat(campaignId, message) {

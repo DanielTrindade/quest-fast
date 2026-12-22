@@ -127,3 +127,73 @@ test('the fog is checked where the area goes out, kept on the map', async () => 
     assert.equal(toPlayer[0]!.area?.x, 600);
   });
 });
+
+// --- The ruler (#193) ----------------------------------------------------------
+
+type Ruler = Extract<SocketMessage, { type: 'ruler.previewing' }>;
+
+function rulers(socket: WebSocket): Ruler[] {
+  const received: Ruler[] = [];
+  socket.on('message', (data) => {
+    const message = JSON.parse(data.toString()) as SocketMessage;
+    if (message.type === 'ruler.previewing') received.push(message);
+  });
+  return received;
+}
+
+const ruler = (sceneId: string, points: { x: number; y: number }[] | null, done = false) =>
+  JSON.stringify({ type: 'ruler.preview', sceneId, points, done });
+
+test('a player measures and the table watches the path, never the author', async () => {
+  await withSockets(async (s, { lia, rafael, bia }) => {
+    const { scene: opened } = await scene(s);
+    const toMaster = rulers(lia);
+    const toOther = rulers(bia);
+    const toSelf = rulers(rafael);
+    rafael.send(ruler(opened.id, [{ x: 100, y: 100 }, { x: 900, y: -20 }]));
+    rafael.send(ruler(opened.id, [{ x: 100, y: 100 }, { x: 200, y: 100 }, { x: 200, y: 300 }], true));
+    await until(() => toMaster.length === 2 && toOther.length === 2);
+    assert.deepEqual(toOther[0]!.points, [{ x: 100, y: 100 }, { x: 600, y: 0 }], 'every point is kept on the map');
+    assert.deepEqual([toOther[1]!.points?.length, toOther[1]!.done], [3, true]);
+    assert.equal(toMaster[0]!.by.name, 'Rafael Costa');
+    assert.equal(toSelf.length, 0);
+  });
+});
+
+test('a ruler only travels on the scene open for the table', async () => {
+  await withSockets(async (s, { lia, rafael }) => {
+    const { scene: closed } = await scene(s, false);
+    const { scene: opened } = await scene(s);
+    const toPlayer = rulers(rafael);
+    lia.send(ruler(closed.id, [{ x: 100, y: 100 }]));
+    lia.send(ruler(opened.id, []));
+    lia.send(ruler(opened.id, [{ x: 200, y: 200 }]));
+    await until(() => toPlayer.length === 1);
+    assert.deepEqual([toPlayer[0]!.sceneId, toPlayer[0]!.points], [opened.id, [{ x: 200, y: 200 }]]);
+  });
+});
+
+test('the master\'s ruler with any point under the fog never reaches a player, nor does its clear', async () => {
+  await withSockets(async (s, { lia, rafael }) => {
+    const { scene: opened, path } = await scene(s);
+    await send(s.master, path, 'PATCH', { fogEnabled: true });
+    await send(s.master, `${path}/fog`, 'POST', { mode: 'reveal', shape: { kind: 'rect', x: 0, y: 0, width: 300, height: 400 } });
+    const toPlayer = rulers(rafael);
+    const lit = { x: 100, y: 100 };
+    const dark = { x: 500, y: 100 };
+    lia.send(ruler(opened.id, [lit, dark]));
+    lia.send(ruler(opened.id, null));
+    // A corner in the dark counts, even when both ends are lit.
+    lia.send(ruler(opened.id, [lit, dark, { x: 200, y: 300 }], true));
+    lia.send(ruler(opened.id, null));
+    lia.send(ruler(opened.id, [lit, { x: 200, y: 300 }]));
+    lia.send(ruler(opened.id, null));
+    await until(() => toPlayer.length === 2);
+    assert.deepEqual(toPlayer.map((message) => message.points?.length ?? null), [2, null]);
+
+    // A player's ruler shows to the table wherever it goes.
+    const toMaster = rulers(lia);
+    rafael.send(ruler(opened.id, [lit, dark]));
+    await until(() => toMaster.length === 1);
+  });
+});

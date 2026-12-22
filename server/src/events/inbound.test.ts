@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { WebSocket } from 'ws';
 import { campaigns } from '@quest-fast/db';
+import { RULER_LIMITS } from '@quest-fast/shared';
 import { createTestDb } from '../testing.ts';
 import type { TokenLocks } from '../scenes/locks.ts';
 import type { EventHub } from './hub.ts';
-import { INBOUND_PER_SECOND, createRateLimit, parseClientMessage, receiveFrom } from './inbound.ts';
+import { INBOUND_MAX_BYTES, INBOUND_PER_SECOND, createRateLimit, parseClientMessage, receiveFrom } from './inbound.ts';
 
 test('only a well-formed token.move is read', () => {
   assert.deepEqual(parseClientMessage('{"type":"token.move","tokenId":"t1","x":10.5,"y":20}'), {
@@ -64,7 +65,33 @@ test('an area.preview is read with its geometry normalised, or a null area to cl
   }
 });
 
-test('an archived campaign takes nothing from a socket: no drag, no reference area', () => {
+test('a ruler.preview is read with its points, or null points to clear it', () => {
+  assert.deepEqual(parseClientMessage('{"type":"ruler.preview","sceneId":"s1","points":[{"x":1,"y":2},{"x":3.5,"y":4}],"done":true}'), {
+    type: 'ruler.preview', sceneId: 's1', points: [{ x: 1, y: 2 }, { x: 3.5, y: 4 }], done: true,
+  });
+  assert.deepEqual(parseClientMessage('{"type":"ruler.preview","sceneId":"s1","points":null}'), {
+    type: 'ruler.preview', sceneId: 's1', points: null, done: false,
+  });
+  for (const raw of [
+    '{"type":"ruler.preview","points":null}',
+    '{"type":"ruler.preview","sceneId":"","points":null}',
+    '{"type":"ruler.preview","sceneId":"s1"}',
+    '{"type":"ruler.preview","sceneId":"s1","points":[]}',
+    '{"type":"ruler.preview","sceneId":"s1","points":[{"x":1}]}',
+    '{"type":"ruler.preview","sceneId":"s1","points":[{"x":1e400,"y":1}]}',
+    '{"type":"ruler.preview","sceneId":"s1","points":null,"done":1}',
+  ]) {
+    assert.equal(parseClientMessage(raw), null, raw);
+  }
+});
+
+test('the longest path, at full precision, fits the message limit', () => {
+  const points = Array.from({ length: RULER_LIMITS.maxPoints }, () => ({ x: 4095.123456789012, y: 4095.123456789012 }));
+  const raw = JSON.stringify({ type: 'ruler.preview', sceneId: '00000000-0000-4000-8000-000000000000', points, done: false });
+  assert.ok(Buffer.byteLength(raw) <= INBOUND_MAX_BYTES, `${Buffer.byteLength(raw)} bytes`);
+});
+
+test('an archived campaign takes nothing from a socket: no drag, no reference area, no ruler', () => {
   const db = createTestDb();
   db.insert(campaigns).values({ id: 'c1', name: 'Mesa', inviteCode: 'ABC234', archivedAt: new Date() }).run();
   const touched: string[] = [];
@@ -78,5 +105,6 @@ test('an archived campaign takes nothing from a socket: no drag, no reference ar
   receive(Buffer.from(JSON.stringify({ type: 'token.move', tokenId: 't1', x: 10, y: 10 })), false);
   receive(Buffer.from(JSON.stringify({ type: 'area.preview', sceneId: 's1', area: null, done: false })), false);
   receive(Buffer.from(JSON.stringify({ type: 'area.preview', sceneId: 's1', area: { shape: 'sphere', size: 6, width: 1.5, x: 1, y: 1, angle: 0 }, done: false })), false);
+  receive(Buffer.from(JSON.stringify({ type: 'ruler.preview', sceneId: 's1', points: [{ x: 1, y: 1 }], done: false })), false);
   assert.deepEqual(touched, []);
 });
