@@ -31,7 +31,7 @@ function previews(socket: WebSocket): Preview[] {
 const sphere = (x: number, y: number) => ({ shape: 'sphere', size: 6, width: 1.5, x, y, angle: 0 });
 
 /** A real server with the master's and two players' sockets, always closed at the end. */
-async function withSockets(run: (s: Setup, sockets: { lia: WebSocket; rafael: WebSocket; bia: WebSocket }) => Promise<void>) {
+async function withSockets(run: (s: Setup, sockets: { lia: WebSocket; rafael: WebSocket; bia: WebSocket; join: (code: keyof typeof PROFILES) => Promise<WebSocket> }) => Promise<void>) {
   const server = await createTestServer(PROFILES, {});
   const open: WebSocket[] = [];
   try {
@@ -42,7 +42,7 @@ async function withSockets(run: (s: Setup, sockets: { lia: WebSocket; rafael: We
       await new Promise((resolve) => socket.once('open', resolve));
       return socket;
     };
-    await run(s, { lia: await socketOf('lia'), rafael: await socketOf('rafael'), bia: await socketOf('bia') });
+    await run(s, { lia: await socketOf('lia'), rafael: await socketOf('rafael'), bia: await socketOf('bia'), join: socketOf });
   } finally {
     for (const socket of open) socket.terminate();
     await server.close();
@@ -112,6 +112,91 @@ test('a reference area let go can still be cleared for whoever sees it', async (
     rafael.send(JSON.stringify({ type: 'area.preview', sceneId: opened.id, area: null, done: false }));
     await until(() => toMaster.length === 2);
     assert.deepEqual(toMaster.map((message) => [message.area?.x ?? null, message.done]), [[100, true], [null, false]]);
+  });
+});
+
+test('revealing the fog, or opening another scene, never tells a player of the clear of an area they did not get', async () => {
+  await withSockets(async (s, { lia, rafael }) => {
+    const { scene: other } = await scene(s, false);
+    const { scene: dark, path } = await scene(s);
+    await send(s.master, path, 'PATCH', { fogEnabled: true });
+    const toPlayer = previews(rafael);
+    const preview = (sceneId: string, area: ReturnType<typeof sphere> | null) =>
+      lia.send(JSON.stringify({ type: 'area.preview', sceneId, area, done: false }));
+    // The socket and the REST routes do not wait for each other: the pong says what came before it was read.
+    const read = () => new Promise((resolve) => {
+      lia.once('pong', resolve);
+      lia.ping();
+    });
+
+    preview(dark.id, sphere(100, 100));
+    await read();
+    await send(s.master, `${path}/fog`, 'POST', { mode: 'reveal', shape: { kind: 'all' } });
+    preview(dark.id, null);
+    // One the player does see: had the clear leaked, it would have come first.
+    preview(dark.id, sphere(200, 100));
+    await until(() => toPlayer.length > 0);
+    assert.equal(toPlayer[0]!.area?.x, 200, 'revealed after');
+
+    await send(s.master, `${path}/fog`, 'POST', { mode: 'hide', shape: { kind: 'all' } });
+    preview(dark.id, sphere(100, 100));
+    await read();
+    await send(s.master, `${s.root}/scenes/active`, 'PUT', { sceneId: other.id });
+    preview(other.id, null);
+    preview(other.id, sphere(300, 100));
+    await until(() => toPlayer.length > 1);
+    assert.equal(toPlayer[1]!.area?.x, 300, 'on another scene');
+  });
+});
+
+test('hiding an area\'s place after it was seen still lets its clear through', async () => {
+  await withSockets(async (s, { lia, rafael }) => {
+    const { scene: opened, path } = await scene(s);
+    await send(s.master, path, 'PATCH', { fogEnabled: true });
+    await send(s.master, `${path}/fog`, 'POST', { mode: 'reveal', shape: { kind: 'all' } });
+    const toPlayer = previews(rafael);
+    lia.send(JSON.stringify({ type: 'area.preview', sceneId: opened.id, area: sphere(100, 100), done: true }));
+    await until(() => toPlayer.length === 1);
+    await send(s.master, `${path}/fog`, 'POST', { mode: 'hide', shape: { kind: 'all' } });
+    lia.send(JSON.stringify({ type: 'area.preview', sceneId: opened.id, area: null, done: false }));
+    await until(() => toPlayer.length === 2);
+    assert.equal(toPlayer[1]!.area, null);
+  });
+});
+
+test('clearing a reference area after its scene was closed tells nobody', async () => {
+  await withSockets(async (s, { lia, rafael }) => {
+    const { scene: next } = await scene(s, false);
+    const { scene: closed } = await scene(s);
+    const toPlayer = previews(rafael);
+    lia.send(JSON.stringify({ type: 'area.preview', sceneId: closed.id, area: sphere(100, 100), done: true }));
+    await until(() => toPlayer.length === 1);
+    await send(s.master, `${s.root}/scenes/active`, 'PUT', { sceneId: next.id });
+    lia.send(JSON.stringify({ type: 'area.preview', sceneId: closed.id, area: null, done: false }));
+    // The next one the player gets: a leaked clear would have come first.
+    lia.send(JSON.stringify({ type: 'area.preview', sceneId: next.id, area: sphere(200, 200), done: false }));
+    await until(() => toPlayer.length > 1);
+    assert.equal(toPlayer[1]!.sceneId, next.id);
+  });
+});
+
+test('whoever joins after an area was drawn is not told of its clear', async () => {
+  await withSockets(async (s, { lia, rafael, join }) => {
+    const { scene: opened, path } = await scene(s);
+    await send(s.master, path, 'PATCH', { fogEnabled: true });
+    await send(s.master, `${path}/fog`, 'POST', { mode: 'reveal', shape: { kind: 'all' } });
+    const toPresent = previews(rafael);
+    lia.send(JSON.stringify({ type: 'area.preview', sceneId: opened.id, area: sphere(100, 100), done: true }));
+    await until(() => toPresent.length === 1);
+    await send(s.master, `${path}/fog`, 'POST', { mode: 'hide', shape: { kind: 'all' } });
+    const toLate = previews(await join('bia'));
+    lia.send(JSON.stringify({ type: 'area.preview', sceneId: opened.id, area: null, done: false }));
+    await until(() => toPresent.length === 2);
+    await send(s.master, `${path}/fog`, 'POST', { mode: 'reveal', shape: { kind: 'all' } });
+    lia.send(JSON.stringify({ type: 'area.preview', sceneId: opened.id, area: sphere(200, 100), done: false }));
+    await until(() => toPresent.length === 3 && toLate.length > 0);
+    assert.deepEqual(toPresent.map((message) => message.area?.x ?? null), [100, null, 200]);
+    assert.deepEqual(toLate.map((message) => message.area?.x ?? null), [200]);
   });
 });
 
@@ -262,6 +347,26 @@ test('clearing a ruler after its scene was closed tells nobody', async () => {
     lia.send(ruler(next.id, [{ x: 200, y: 200 }]));
     await until(() => toPlayer.length > 1);
     assert.equal(toPlayer[1]!.sceneId, next.id);
+  });
+});
+
+test('whoever joins after a ruler was drawn is not told of its clear', async () => {
+  await withSockets(async (s, { lia, rafael, join }) => {
+    const { scene: opened, path } = await scene(s);
+    await send(s.master, path, 'PATCH', { fogEnabled: true });
+    await send(s.master, `${path}/fog`, 'POST', { mode: 'reveal', shape: { kind: 'all' } });
+    const toPresent = rulers(rafael);
+    lia.send(ruler(opened.id, [{ x: 100, y: 100 }], true));
+    await until(() => toPresent.length === 1);
+    await send(s.master, `${path}/fog`, 'POST', { mode: 'hide', shape: { kind: 'all' } });
+    const toLate = rulers(await join('bia'));
+    lia.send(ruler(opened.id, null, false));
+    await until(() => toPresent.length === 2);
+    await send(s.master, `${path}/fog`, 'POST', { mode: 'reveal', shape: { kind: 'all' } });
+    lia.send(ruler(opened.id, [{ x: 200, y: 100 }], false));
+    await until(() => toPresent.length === 3 && toLate.length > 0);
+    assert.deepEqual(toPresent.map((message) => message.points?.[0]?.x ?? null), [100, null, 200]);
+    assert.deepEqual(toLate.map((message) => message.points?.[0]?.x ?? null), [200]);
   });
 });
 
