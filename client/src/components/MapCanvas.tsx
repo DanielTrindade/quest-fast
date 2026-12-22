@@ -1,18 +1,21 @@
 import { useEffect, useId, useImperativeHandle, useMemo, useRef, type KeyboardEvent, type Ref, type RefObject } from 'react';
 import { ArrowsIn, ArrowsOut, CornersOut, MagnifyingGlassMinus, MagnifyingGlassPlus, Warning } from '@phosphor-icons/react';
-import { FOG_LIMITS, formatMeters, squaresFor, type AreaGeometry, type AreaView, type FogOperation, type GridSettings, type SceneFog, type TokenView } from '@quest-fast/shared';
+import { FOG_LIMITS, formatMeters, squaresFor, type AreaGeometry, type AreaView, type FogOperation, type GridSettings, type RulerPoint, type SceneFog, type TokenView } from '@quest-fast/shared';
 import { useMapAreas } from '../hooks/useAreaLayer';
 import { useFogLayer, type PolygonProgress } from '../hooks/useFogLayer';
 import { useMapViewport, ZOOM_STEP, type MapOverlay } from '../hooks/useMapViewport';
+import { useRulerLayer } from '../hooks/useRulerLayer';
 import { useTokenLayer, type TokenLayerOptions } from '../hooks/useTokenLayer';
 import type { AreaPreviewSource } from '../lib/area-preview';
 import { describeGeometry, type AreaTool } from '../lib/area-tool';
 import { tokensForLook, type FogLook, type FogTool } from '../lib/fog-tool';
 import { gridCells } from '../lib/map-view';
 import { describeMove, type ShownRange } from '../lib/reach-draw';
+import type { RulerPreviewSource } from '../lib/ruler-preview';
 import { turnName, type FightMarks } from '../lib/token-combat';
 import { cn } from '../lib/utils';
 import { MoveConfirm } from './MoveConfirm';
+import { RulerBar } from './RulerBar';
 import { Button } from './ui/button';
 
 export type MapCanvasProps = {
@@ -71,6 +74,12 @@ export type MapCanvasProps = {
   onAreaPlace?: (area: AreaGeometry) => void;
   /** The reference areas others draw, fed by the socket. */
   areaPreviews?: AreaPreviewSource;
+  /** The ruler is in hand: one finger measures instead of panning. */
+  measuring?: boolean;
+  /** The path the viewer is measuring, for the table: `null` clears it, `done` lets it go. */
+  onRulerPreview?: (points: readonly RulerPoint[] | null, done: boolean) => void;
+  /** The paths others measure, fed by the socket. */
+  rulerPreviews?: RulerPreviewSource;
   /** Whether the viewer is the master: their screen fades the areas the table does not get. */
   master?: boolean;
 } & Pick<TokenLayerOptions, 'onSelect' | 'canMove' | 'onGrab' | 'onDrag' | 'onDrop' | 'onCancelDrag' | 'motion' | 'pendingMove' | 'stopAtLimit' | 'attackRange'>;
@@ -101,33 +110,50 @@ function areaOptions(props: AreaProps) {
 }
 
 /** The tool in hand, if any: the map draws instead of panning, and its help says how. */
-function toolInHand(fogTool: FogTool | null, areaTool: AreaTool | null | undefined): { drawing: boolean; help: keyof typeof MAP_HELP } {
+function toolInHand(fogTool: FogTool | null, measuring: boolean, areaTool: AreaTool | null | undefined): { drawing: boolean; help: keyof typeof MAP_HELP } {
   if (fogTool) return { drawing: true, help: fogTool.shape };
+  if (measuring) return { drawing: true, help: 'ruler' };
   return areaTool ? { drawing: true, help: 'area' } : { drawing: false, help: 'pan' };
 }
 
+type LayerRef = RefObject<MapOverlay | null>;
+
+/** Keeps a layer where the canvas reads it on every frame, and draws when it changes. */
+function useLayerRef(overlay: MapOverlay | null, requestDraw: () => void): LayerRef {
+  const ref = useRef<MapOverlay | null>(null);
+  useEffect(() => {
+    ref.current = overlay;
+    requestDraw();
+    return () => {
+      ref.current = null;
+    };
+  }, [overlay, requestDraw]);
+  return ref;
+}
+
 /**
- * The areas, the tokens and the fog tools share the canvas. The areas lie on
- * the ground, under the tokens; what the fog tool draws goes on top. A fog
- * tool in hand takes every press; an area tool in hand takes the press next;
- * otherwise it is the tokens'. A press stays with the layer that took it
+ * The areas, the tokens, the ruler and the fog tools share the canvas. The
+ * areas lie on the ground, under the tokens; the ruler and what the fog tool
+ * draws go on top. A fog tool in hand takes every press; the ruler in hand
+ * takes it next, then an area tool; otherwise it is the tokens'. A press stays with the layer that took it
  * until it ends.
  */
-function layered(areas: RefObject<MapOverlay | null>, tokens: RefObject<MapOverlay | null>, fog: RefObject<MapOverlay | null>): MapOverlay {
+function layered(areas: LayerRef, tokens: LayerRef, ruler: LayerRef, fog: LayerRef): MapOverlay {
   let owner: MapOverlay | null = null;
   return {
     draw(context, view, now) {
       const drawingAreas = areas.current?.draw(context, view, now) ?? false;
       const moving = tokens.current?.draw(context, view, now) ?? false;
+      const measuring = ruler.current?.draw(context, view, now) ?? false;
       fog.current?.draw(context, view, now);
-      return moving || drawingAreas;
+      return moving || drawingAreas || measuring;
     },
     pointerDown(point, view) {
       if (fog.current) {
         owner = fog.current.pointerDown(point, view) ? fog.current : null;
         return owner !== null;
       }
-      const layer = [areas.current, tokens.current].find((candidate) => candidate?.pointerDown(point, view)) ?? null;
+      const layer = [ruler.current, areas.current, tokens.current].find((candidate) => candidate?.pointerDown(point, view)) ?? null;
       owner = layer;
       return owner !== null;
     },
@@ -183,6 +209,7 @@ const MAP_HELP = {
   pan: 'Arraste para mover e use a roda do mouse ou dois dedos para aproximar. Pelo teclado, as setas movem o mapa, mais e menos aproximam e afastam, e zero enquadra o mapa inteiro.',
   rect: 'Arraste para desenhar o retângulo do fog; dois dedos movem o mapa. Esc cancela.',
   area: 'Pressione onde a área começa e arraste para apontá-la; uma esfera ou um cilindro segue o dedo. Ao soltar, a área fica no mapa. Dois dedos movem o mapa.',
+  ruler: 'Pressione numa casa e arraste até outra para medir; pressione de novo para fazer uma curva. Backspace tira o último ponto e Esc limpa. Dois dedos movem o mapa.',
   polygon: 'Clique para pôr cada ponto do polígono do fog e feche no primeiro ponto ou com Enter; Backspace tira o último ponto e Esc cancela. Dois dedos movem o mapa.',
 } as const;
 
@@ -209,6 +236,15 @@ function PolygonBar({ polygon }: { polygon: PolygonProgress }) {
       <Button size="sm" disabled={!enough} onClick={polygon.finish}>Concluir</Button>
     </div>
   );
+}
+
+/** The move waiting for an answer: what it costs, and what to do about it. */
+function PendingMoveBar({ tokens, pendingMove, moveConfirm, grid }: Pick<MapCanvasProps, 'pendingMove' | 'moveConfirm' | 'grid'> & { tokens: readonly TokenView[] }) {
+  const token = pendingMove ? tokens.find((candidate) => candidate.id === pendingMove.tokenId) : undefined;
+  if (!pendingMove || !token || !moveConfirm) return null;
+  const cost = describeMove(token, pendingMove, grid);
+  const left = token.reach?.left ?? Number.POSITIVE_INFINITY;
+  return <MoveConfirm name={token.name} cost={cost.label} left={left} over={cost.meters > left + 1e-6} {...moveConfirm} />;
 }
 
 /** The areas on the map, for whoever cannot see the canvas; the list beside the map has them whole. */
@@ -305,13 +341,11 @@ export function MapCanvas({
   imageUrl, mapWidth, mapHeight, grid, label, className, tokens = NO_TOKENS, viewerId = null, selectedTokenId = null,
   onSelect, canMove, onGrab, onDrag, onDrop, onCancelDrag, motion, ref, fullscreen = false, onFullscreenChange,
   pendingMove = null, moveConfirm, stopAtLimit, fog = null, fogLook = 'master', fogTool = null, onFogShape, fightMarks, attackRange = null,
-  ...areaProps
+  measuring = false, onRulerPreview, rulerPreviews, ...areaProps
 }: MapCanvasProps) {
-  const inHand = toolInHand(fogTool, areaProps.areaTool);
+  const inHand = toolInHand(fogTool, measuring, areaProps.areaTool);
   const tokenOverlayRef = useRef<MapOverlay | null>(null);
-  const areaOverlayRef = useRef<MapOverlay | null>(null);
-  const fogOverlayRef = useRef<MapOverlay | null>(null);
-  /** What the viewport draws and hands presses to: both layers, joined once mounted. */
+  /** What the viewport draws and hands presses to: every layer, joined once mounted. */
   const overlayRef = useRef<MapOverlay | null>(null);
   const moveLabelRef = useRef<HTMLParagraphElement>(null);
   const fogLayer = useMemo(() => (fog ? { fog, look: fogLook } : null), [fog, fogLook]);
@@ -329,32 +363,21 @@ export function MapCanvas({
     onSelect, canMove, onGrab, ...dragged, motion, pendingMove, stopAtLimit, marks: fightMarks, attackRange, overlayRef: tokenOverlayRef, requestDraw, themedRef: frameRef,
     labelRef: moveLabelRef,
   });
-  useEffect(() => {
-    areaOverlayRef.current = areaOverlay;
-    requestDraw();
-    return () => {
-      areaOverlayRef.current = null;
-    };
-  }, [areaOverlay, requestDraw]);
+  const areaOverlayRef = useLayerRef(areaOverlay, requestDraw);
+  const ruler = useRulerLayer({
+    measuring, sceneId: areaProps.sceneId ?? '', grid, map, onPreview: onRulerPreview, previews: rulerPreviews, requestDraw, themedRef: frameRef,
+  });
+  const rulerOverlayRef = useLayerRef(ruler.overlay, requestDraw);
   const drawing = useFogLayer({ tool: fogTool, grid, map, onShape: onFogShape, requestDraw, themedRef: frameRef });
-  const fogOverlay = drawing.overlay;
+  const fogOverlayRef = useLayerRef(drawing.overlay, requestDraw);
   useEffect(() => {
-    overlayRef.current = layered(areaOverlayRef, tokenOverlayRef, fogOverlayRef);
+    overlayRef.current = layered(areaOverlayRef, tokenOverlayRef, rulerOverlayRef, fogOverlayRef);
     requestDraw();
     return () => {
       overlayRef.current = null;
     };
-  }, [requestDraw]);
-  useEffect(() => {
-    fogOverlayRef.current = fogOverlay;
-    requestDraw();
-    return () => {
-      fogOverlayRef.current = null;
-    };
-  }, [fogOverlay, requestDraw]);
-  const onKeyDown = keysFirst(drawing.onKeyDown, frameHandlers.onKeyDown);
-  const pendingToken = pendingMove ? tokens.find((token) => token.id === pendingMove.tokenId) : undefined;
-  const pendingCost = pendingToken && pendingMove ? describeMove(pendingToken, pendingMove, grid) : null;
+  }, [requestDraw, areaOverlayRef, rulerOverlayRef, fogOverlayRef]);
+  const onKeyDown = keysFirst((key) => drawing.onKeyDown(key) || ruler.onKeyDown(key), frameHandlers.onKeyDown);
   useImperativeHandle(ref, () => ({ viewCentre, cancelDrag }), [viewCentre, cancelDrag]);
   const helpId = useId();
   const summaryId = useId();
@@ -392,18 +415,11 @@ export function MapCanvas({
       </p>
 
       <MapStatus status={status} onRetry={retry} />
-      {drawing.polygon && (
-        <div className="pointer-events-none absolute inset-x-2 top-2 flex justify-center">
-          <PolygonBar polygon={drawing.polygon} />
-        </div>
-      )}
-      {pendingToken && pendingCost && moveConfirm && (
-        <div className="pointer-events-none absolute inset-x-2 top-2 flex justify-center">
-          <MoveConfirm name={pendingToken.name} cost={pendingCost.label} left={pendingToken.reach?.left ?? Number.POSITIVE_INFINITY}
-            over={pendingCost.meters > (pendingToken.reach?.left ?? Number.POSITIVE_INFINITY) + 1e-6}
-            onConfirm={moveConfirm.onConfirm} onCancel={moveConfirm.onCancel} onFree={moveConfirm.onFree} busy={moveConfirm.busy} />
-        </div>
-      )}
+      <div className="pointer-events-none absolute inset-x-2 top-2 grid justify-items-center gap-2">
+        <PendingMoveBar tokens={tokens} pendingMove={pendingMove} moveConfirm={moveConfirm} grid={grid} />
+        {drawing.polygon && <PolygonBar polygon={drawing.polygon} />}
+        {ruler.progress && <RulerBar {...ruler.progress} onUndo={ruler.undo} onClear={ruler.clear} />}
+      </div>
       {status === 'ready' && zoom !== null ? (
         <MapControls zoom={zoom} onZoom={(factor) => zoomBy(factor)} onFrame={() => frameMap(true)}
           fullscreen={fullscreen} onFullscreenChange={onFullscreenChange} />

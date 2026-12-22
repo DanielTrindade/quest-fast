@@ -468,7 +468,9 @@ Medir um caminho no mapa no padrão 5e, com curvas, à vista da mesa
 1. **Regra e servidor — entregue.** A soma dos trechos em `shared/` e o
    caminho repassado ao vivo pelo socket, sem gravar. A régua do mestre com
    algum ponto sob o fog não chega ao jogador.
-2. **Componentes.** O desenho no `MapCanvas` e a ferramenta "Medir".
+2. **Componentes — entregue.** O desenho no `MapCanvas` (pressionar e arrastar
+   mede, pressionar de novo faz uma curva), a barra com a medida e a
+   ferramenta "Medir distância".
 3. **Tela.** A ferramenta na Mesa, com a régua dos outros ao vivo.
 
 ### Fechamento do MVP

@@ -5,6 +5,7 @@ import type { TokenView } from '@quest-fast/shared';
 import { MapCanvas, type MapCanvasProps } from '../components/MapCanvas';
 import { Button } from '../components/ui/button';
 import { createAreaPreviewStore } from '../lib/area-preview';
+import { createRulerPreviewStore } from '../lib/ruler-preview';
 import { fitView } from '../lib/map-view';
 import { canMoveToken } from '../lib/token-labels';
 import { createMotionStore } from '../lib/token-motion';
@@ -783,5 +784,78 @@ export const AreaDeOutraPessoa: Story = {
   play: async ({ canvasElement }) => {
     const { frame } = await framedMap(canvasElement);
     await waitFor(() => expect(painted(frame)).toBe(true));
+  },
+};
+
+// --- Ruler (#193) -----------------------------------------------------------
+
+const rulerArgs = { ...tokenArgs, sceneId: 's-hall', tokens: playerTokens(), viewerId: PLAYER_ID, measuring: true, onRulerPreview: fn() };
+
+export const ReguaComCurva: Story = {
+  name: 'Régua: medir com uma curva',
+  args: rulerArgs,
+  render: (args) => <TokenMap {...args} master={false} />,
+  play: async ({ canvasElement, args }) => {
+    const { frame, map } = await framedMap(canvasElement);
+    await dragOnMap(frame, cell(3, 3), cell(3, 7));
+    const bar = within(await map.findByRole('group', { name: 'Régua' }));
+    await expect(bar.getByText('4 casas, 6 m')).toBeInTheDocument();
+    await expect(args.onRulerPreview).toHaveBeenLastCalledWith([cell(3, 3), cell(3, 7)], true);
+
+    // Pressed again, it turns there; a diagonal counts its squares once.
+    await pressOnMap(frame, cell(6, 10));
+    await expect(bar.getByText('7 casas, 10,5 m')).toBeInTheDocument();
+    await expect(args.onRulerPreview).toHaveBeenLastCalledWith([cell(3, 3), cell(3, 7), cell(6, 10)], true);
+
+    await userEvent.click(bar.getByRole('button', { name: 'Desfazer' }));
+    await expect(bar.getByText('4 casas, 6 m')).toBeInTheDocument();
+    // Neither a token nor the map moved: the ruler took every press.
+    await expect(args.onGrab).not.toHaveBeenCalled();
+  },
+};
+
+export const ReguaLimpar: Story = {
+  name: 'Régua: limpar pelo teclado e sumir sozinha',
+  args: rulerArgs,
+  render: (args) => <TokenMap {...args} master={false} />,
+  play: async ({ canvasElement, args }) => {
+    const { frame, map } = await framedMap(canvasElement);
+    await dragOnMap(frame, cell(3, 3), cell(6, 3));
+    await map.findByRole('group', { name: 'Régua' });
+    frame.focus();
+    await userEvent.keyboard('{Escape}');
+    await expect(map.queryByRole('group', { name: 'Régua' })).not.toBeInTheDocument();
+    await expect(args.onRulerPreview).toHaveBeenLastCalledWith(null, false);
+
+    // Let go and left alone, it leaves without a word: the table drops it at the same time.
+    await dragOnMap(frame, cell(3, 3), cell(6, 3));
+    await map.findByRole('group', { name: 'Régua' });
+    await waitFor(() => expect(map.queryByRole('group', { name: 'Régua' })).not.toBeInTheDocument(), { timeout: 7000 });
+    await expect(args.onRulerPreview).toHaveBeenLastCalledWith([cell(3, 3), cell(6, 3)], true);
+  },
+};
+
+/** Someone else's ruler arriving by the socket. */
+function OthersRuler(props: MapCanvasProps) {
+  const [rulers] = useState(() => {
+    const store = createRulerPreviewStore();
+    store.push({
+      type: 'ruler.previewing', sceneId: 's-hall', by: { userId: 'u-bia', name: 'Bia Souza' },
+      points: [cell(4, 9), cell(9, 9), cell(12, 6)], done: true, ts: 0,
+    }, performance.now());
+    return store;
+  });
+  return <TokenMap {...props} master={false} rulerPreviews={rulers} />;
+}
+
+export const ReguaDeOutraPessoa: Story = {
+  name: 'Régua: de outra pessoa',
+  args: { ...rulerArgs, measuring: false },
+  render: (args) => <OthersRuler {...args} />,
+  play: async ({ canvasElement }) => {
+    const { frame, map } = await framedMap(canvasElement);
+    await waitFor(() => expect(painted(frame)).toBe(true));
+    // Only on the map: the bar is for the viewer's own.
+    await expect(map.queryByRole('group', { name: 'Régua' })).not.toBeInTheDocument();
   },
 };
