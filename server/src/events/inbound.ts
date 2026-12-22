@@ -70,7 +70,7 @@ export function receiveFrom(
   connection: Viewer & { campaignId: string; socket: WebSocket },
 ) {
   const allowed = createRateLimit();
-  // Where this socket's reference area last was: a clear goes to whoever could see it there.
+  // Who this socket's last reference area was sent to: only they are told it was cleared.
   const preview: PreviewState = { last: null };
   return (data: Buffer | ArrayBuffer | Buffer[], isBinary: boolean) => {
     if (isBinary || !allowed()) return;
@@ -99,14 +99,16 @@ export function receiveFrom(
   };
 }
 
-type PreviewState = { last: { x: number; y: number } | null };
+/** The last area relayed: its scene, its author's name and who could see it then. */
+type PreviewState = { last: { sceneId: string; name: string; canSee: (viewer: Viewer) => boolean } | null };
 
 /**
  * Relays a reference area to whoever may see it, the sender excepted, with
  * the fog checked at the origin that goes out (kept on the map). A clear
- * goes to whoever could see the area where it last was, so it tells nobody
- * else that an area existed; one let go still stands on the table, so its
- * place is kept until it is cleared or replaced.
+ * goes to whoever could see the last area when it went out, on its scene:
+ * asking today's fog, or another scene's, would tell a player of an area
+ * they never got. One let go still stands on the table, so who saw it is
+ * kept until it is cleared or replaced.
  */
 function relayPreview(
   deps: { db: Db; hub: EventHub },
@@ -114,23 +116,24 @@ function relayPreview(
   message: Extract<ClientSocketMessage, { type: 'area.preview' }>,
   state: PreviewState,
 ) {
-  const { area } = message;
-  if (!area && !state.last) return;
-  const audience = previewAudience(deps.db, connection, message.sceneId);
+  const { sceneId, area, done } = message;
+  const publish = (shown: typeof area, { name, canSee }: NonNullable<PreviewState['last']>) =>
+    deps.hub.publishAreaPreview(
+      connection.campaignId,
+      { sceneId, by: { userId: connection.userId, name }, area: shown, done, ts: Date.now() },
+      canSee,
+      connection.socket,
+    );
+  if (!area) {
+    const { last } = state;
+    if (last?.sceneId !== sceneId) return;
+    state.last = null;
+    publish(null, last);
+    return;
+  }
+  const audience = previewAudience(deps.db, connection, sceneId);
   if (!audience) return;
-  const clamped = area ? { ...area, ...clampToMap(area.x, area.y, audience.map.width, audience.map.height) } : null;
-  const at = clamped ?? state.last!;
-  state.last = clamped ? { x: clamped.x, y: clamped.y } : null;
-  deps.hub.publishAreaPreview(
-    connection.campaignId,
-    {
-      sceneId: message.sceneId,
-      by: { userId: connection.userId, name: audience.name },
-      area: clamped,
-      done: message.done,
-      ts: Date.now(),
-    },
-    audience.canSeeAt(at),
-    connection.socket,
-  );
+  const at = clampToMap(area.x, area.y, audience.map.width, audience.map.height);
+  state.last = { sceneId, name: audience.name, canSee: audience.canSeeAt(at) };
+  publish({ ...area, ...at }, state.last);
 }

@@ -115,6 +115,55 @@ test('a reference area let go can still be cleared for whoever sees it', async (
   });
 });
 
+test('revealing the fog, or opening another scene, never tells a player of the clear of an area they did not get', async () => {
+  await withSockets(async (s, { lia, rafael }) => {
+    const { scene: other } = await scene(s, false);
+    const { scene: dark, path } = await scene(s);
+    await send(s.master, path, 'PATCH', { fogEnabled: true });
+    const toPlayer = previews(rafael);
+    const preview = (sceneId: string, area: ReturnType<typeof sphere> | null) =>
+      lia.send(JSON.stringify({ type: 'area.preview', sceneId, area, done: false }));
+    // The socket and the REST routes do not wait for each other: the pong says what came before it was read.
+    const read = () => new Promise((resolve) => {
+      lia.once('pong', resolve);
+      lia.ping();
+    });
+
+    preview(dark.id, sphere(100, 100));
+    await read();
+    await send(s.master, `${path}/fog`, 'POST', { mode: 'reveal', shape: { kind: 'all' } });
+    preview(dark.id, null);
+    // One the player does see: had the clear leaked, it would have come first.
+    preview(dark.id, sphere(200, 100));
+    await until(() => toPlayer.length > 0);
+    assert.equal(toPlayer[0]!.area?.x, 200, 'revealed after');
+
+    await send(s.master, `${path}/fog`, 'POST', { mode: 'hide', shape: { kind: 'all' } });
+    preview(dark.id, sphere(100, 100));
+    await read();
+    await send(s.master, `${s.root}/scenes/active`, 'PUT', { sceneId: other.id });
+    preview(other.id, null);
+    preview(other.id, sphere(300, 100));
+    await until(() => toPlayer.length > 1);
+    assert.equal(toPlayer[1]!.area?.x, 300, 'on another scene');
+  });
+});
+
+test('hiding an area\'s place after it was seen still lets its clear through', async () => {
+  await withSockets(async (s, { lia, rafael }) => {
+    const { scene: opened, path } = await scene(s);
+    await send(s.master, path, 'PATCH', { fogEnabled: true });
+    await send(s.master, `${path}/fog`, 'POST', { mode: 'reveal', shape: { kind: 'all' } });
+    const toPlayer = previews(rafael);
+    lia.send(JSON.stringify({ type: 'area.preview', sceneId: opened.id, area: sphere(100, 100), done: true }));
+    await until(() => toPlayer.length === 1);
+    await send(s.master, `${path}/fog`, 'POST', { mode: 'hide', shape: { kind: 'all' } });
+    lia.send(JSON.stringify({ type: 'area.preview', sceneId: opened.id, area: null, done: false }));
+    await until(() => toPlayer.length === 2);
+    assert.equal(toPlayer[1]!.area, null);
+  });
+});
+
 test('the fog is checked where the area goes out, kept on the map', async () => {
   await withSockets(async (s, { lia, rafael }) => {
     const { scene: opened, path } = await scene(s);

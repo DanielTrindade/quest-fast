@@ -622,7 +622,8 @@ que o `TokenView` do mestre traz `combatantHidden`.
   ancorada sai em cascata com o token e é desenhada na posição dele, inclusive
   a do arrasto ao vivo. A área de referência nunca é gravada: o cliente manda
   `area.preview` pelo socket e o servidor repassa `area.previewing` a quem
-  pode ver, só na cena aberta para a mesa; quem assiste a descarta 1,5 s sem
+  pode ver, só na cena aberta para a mesa (limpar só avisa quem podia ver a
+  última quando ela foi enviada); quem assiste a descarta 1,5 s sem
   notícia, ou 5 s depois de solta, sem precisar de trava.
 
 ```mermaid
