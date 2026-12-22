@@ -9,11 +9,14 @@ const whole = ({ x, y }: RulerPoint): RulerPoint => ({ x: Math.round(x), y: Math
  * the viewer and the table measure the same points.
  */
 export function rulerPoint(at: RulerPoint, grid: GridSettings, map: Size): RulerPoint {
-  const inside = clampToMap(at.x, at.y, map.width, map.height);
+  // The last pixel, not the edge past it: that one is in a square off the map.
+  const right = map.width - 1;
+  const bottom = map.height - 1;
+  const inside = clampToMap(at.x, at.y, right, bottom);
   if (!grid.enabled) return whole(inside);
   const centre = (value: number, offset: number) => offset + (Math.floor((value - offset) / grid.cellSize) + 0.5) * grid.cellSize;
   // The map may cut its last squares short of their centre.
-  return whole(clampToMap(centre(inside.x, grid.offsetX), centre(inside.y, grid.offsetY), map.width, map.height));
+  return whole(clampToMap(centre(inside.x, grid.offsetX), centre(inside.y, grid.offsetY), right, bottom));
 }
 
 /**
@@ -34,4 +37,18 @@ export function samePath(a: readonly RulerPoint[], b: readonly RulerPoint[]): bo
 export function describeRuler(points: readonly RulerPoint[], grid: GridSettings): string {
   const { squares, meters } = measureRuler(points, grid);
   return `${squares === 1 ? '1 casa' : `${squares} casas`}, ${formatMeters(meters)}`;
+}
+
+/**
+ * "Bia Souza: 8 casas, 12 m" in at most `room` pixels: a long name is cut,
+ * and goes altogether before the measure loses anything.
+ */
+export function fitRulerLabel(name: string, measure: string, room: number, widthOf: (text: string) => number): string {
+  const letters = [...name];
+  for (let kept = letters.length; kept > 0; kept -= 1) {
+    const shown = kept === letters.length ? name : `${letters.slice(0, kept).join('').trimEnd()}…`;
+    const label = `${shown}: ${measure}`;
+    if (widthOf(label) <= room) return label;
+  }
+  return measure;
 }

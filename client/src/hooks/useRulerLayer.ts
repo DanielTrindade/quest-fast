@@ -61,7 +61,7 @@ export function useRulerLayer(options: {
   const [progress, setProgress] = useState<RulerProgress | null>(null);
   // Put away, or on another scene, the measure goes (the effect below clears
   // the path), and the bar with it.
-  const toolKey = measuring ? sceneId : '';
+  const toolKey = measuring ? `measuring:${sceneId}` : '';
   const [measuredFor, setMeasuredFor] = useState(toolKey);
   if (measuredFor !== toolKey) {
     setMeasuredFor(toolKey);
@@ -108,7 +108,8 @@ export function useRulerLayer(options: {
     }, AREA_LIMITS.previewLingerMs);
   }, [clear, show, stopTimers]);
 
-  const undo = useCallback(() => rest(settled.current.slice(0, -1)), [rest]);
+  // Of the path shown: mid-drag, its last point is the one under the pointer.
+  const undo = useCallback(() => rest(path.current.slice(0, -1)), [rest]);
 
   // Put away, on another scene or unmounted: the path goes, for the table too.
   useEffect(() => () => {
@@ -140,10 +141,10 @@ export function useRulerLayer(options: {
         const { grid, sceneId: scene, previews: others } = latest.current;
         const shown = others?.shown(scene, now) ?? [];
         for (const { points, name } of shown) {
-          drawRuler(context, { points, label: `${name}: ${describeRuler(points, grid)}`, own: false, view, themed });
+          drawRuler(context, { points, measure: describeRuler(points, grid), name, view, themed });
         }
         if (path.current.length > 0) {
-          drawRuler(context, { points: path.current, label: describeRuler(path.current, grid), own: true, view, themed });
+          drawRuler(context, { points: path.current, measure: describeRuler(path.current, grid), view, themed });
         }
         // Drawn until the last one goes, to take it off on time.
         return shown.length > 0;
