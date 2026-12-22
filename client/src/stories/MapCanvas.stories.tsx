@@ -884,6 +884,36 @@ export const ReguaGuardada: Story = {
   },
 };
 
+/** The master trying another grid out, with twice the cell, and saving it. */
+function GridDraft(props: MapCanvasProps) {
+  const [saved, setSaved] = useState(false);
+  const draft = { ...props.grid, cellSize: props.grid.cellSize * 2 };
+  return (
+    <div className="grid h-full grid-rows-[auto_minmax(0,1fr)] gap-2">
+      <Button variant="secondary" size="sm" className="justify-self-start" onClick={() => setSaved(true)}>Salvar</Button>
+      <TokenMap {...props} master grid={draft} rulerGrid={saved ? draft : props.grid} />
+    </div>
+  );
+}
+
+/** While a grid is only a draft, the ruler counts on the saved one: the distance the table reads. */
+export const ReguaComRascunhoDeGrid: Story = {
+  name: 'Régua: com o grid em ajuste',
+  args: rulerArgs,
+  render: (args) => <GridDraft {...args} />,
+  play: async ({ canvasElement, args }) => {
+    const { frame, map } = await framedMap(canvasElement);
+    const [region] = within(canvasElement).getAllByRole('region', { name: /^Tema / });
+    await dragOnMap(frame, cell(2, 3), cell(6, 3));
+    const bar = within(await map.findByRole('group', { name: 'Régua' }));
+    await expect(bar.getByText('4 casas, 6 m')).toBeInTheDocument();
+    await expect(args.onRulerPreview).toHaveBeenLastCalledWith([cell(2, 3), cell(6, 3)], true);
+    // Saved with the ruler still on the map, it counts anew.
+    await userEvent.click(within(region!).getByRole('button', { name: 'Salvar' }));
+    await expect(bar.getByText('2 casas, 3 m')).toBeInTheDocument();
+  },
+};
+
 /** Someone else's ruler arriving by the socket. */
 function OthersRuler({ who = 'Bia Souza', ...props }: MapCanvasProps & { who?: string }) {
   const [rulers] = useState(() => {

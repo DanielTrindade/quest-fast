@@ -412,7 +412,7 @@ A [#193](https://github.com/DanielTrindade/quest-fast/issues/193) põe a régua 
 - **Some sozinha.** Solta, a régua fica 5 s, na tela de quem mede e na da mesa, e um toque nesse tempo continua o caminho. Nenhuma régua fica esquecida no mapa dos outros.
 - **Por cima dos tokens, tracejada.** Como a área de referência, é tracejada por não ser da cena: a sua em âmbar, a de outra pessoa em azul com o nome. A medida vai numa etiqueta opaca junto da ponta, para não se misturar ao nome de um token; em tela estreita o nome é abreviado, e a distância fica inteira.
 - **Acessível.** A barra no topo do mapa diz "8 casas, 12 m" em texto (`aria-live`), com "Desfazer" e "Limpar". Backspace tira o último ponto e Esc limpa.
-- **Na Mesa.** "Medir distância" fica acima de "Marcar área", ao lado do mapa, para todos. Pegar a régua guarda a ferramenta de área e a de fog, e o contrário também. Numa cena fechada para a mesa, a instrução diz que só o mestre vê.
+- **Na Mesa.** "Medir distância" fica acima de "Marcar área", ao lado do mapa, para todos. Pegar a régua guarda a ferramenta de área e a de fog, e o contrário também. Numa cena fechada para a mesa, a instrução diz que só o mestre vê. Com o grid em ajuste, a régua continua medindo pelo grid salvo, o mesmo que a mesa usa.
 - Regras em `lib/ruler-tool.ts`, desenho em `lib/ruler-draw.ts` e a camada em `hooks/useRulerLayer.ts`. As prévias de outras pessoas, de área e de régua, dividem o `lib/preview-store.ts`.
 
 ## Modificadores das rolagens (23 de novembro de 2026)

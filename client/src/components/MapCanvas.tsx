@@ -76,6 +76,11 @@ export type MapCanvasProps = {
   areaPreviews?: AreaPreviewSource;
   /** The ruler is in hand: one finger measures instead of panning. */
   measuring?: boolean;
+  /**
+   * The grid the ruler measures on, when `grid` is a draft only the viewer
+   * sees: a distance everyone reads is counted on the scene's saved grid.
+   */
+  rulerGrid?: GridSettings;
   /** The path the viewer is measuring, for the table: `null` clears it, `done` lets it go. */
   onRulerPreview?: (points: readonly RulerPoint[] | null, done: boolean) => void;
   /** The paths others measure, fed by the socket. */
@@ -341,7 +346,7 @@ export function MapCanvas({
   imageUrl, mapWidth, mapHeight, grid, label, className, tokens = NO_TOKENS, viewerId = null, selectedTokenId = null,
   onSelect, canMove, onGrab, onDrag, onDrop, onCancelDrag, motion, ref, fullscreen = false, onFullscreenChange,
   pendingMove = null, moveConfirm, stopAtLimit, fog = null, fogLook = 'master', fogTool = null, onFogShape, fightMarks, attackRange = null,
-  measuring = false, onRulerPreview, rulerPreviews, ...areaProps
+  measuring = false, rulerGrid = grid, onRulerPreview, rulerPreviews, ...areaProps
 }: MapCanvasProps) {
   const inHand = toolInHand(fogTool, measuring, areaProps.areaTool);
   const tokenOverlayRef = useRef<MapOverlay | null>(null);
@@ -365,7 +370,7 @@ export function MapCanvas({
   });
   const areaOverlayRef = useLayerRef(areaOverlay, requestDraw);
   const ruler = useRulerLayer({
-    measuring, sceneId: areaProps.sceneId ?? '', grid, map, onPreview: onRulerPreview, previews: rulerPreviews, requestDraw, themedRef: frameRef,
+    measuring, sceneId: areaProps.sceneId ?? '', grid: rulerGrid, map, onPreview: onRulerPreview, previews: rulerPreviews, requestDraw, themedRef: frameRef,
   });
   const rulerOverlayRef = useLayerRef(ruler.overlay, requestDraw);
   const drawing = useFogLayer({ tool: fogTool, grid, map, onShape: onFogShape, requestDraw, themedRef: frameRef });

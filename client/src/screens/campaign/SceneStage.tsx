@@ -447,7 +447,7 @@ export function SceneStage({ campaignId, scene, isMaster, mapClassName, allowFul
             fog={scene.fog} fogLook={fog.look} fogTool={fog.tool} onFogShape={fog.apply}
             sceneId={scene.id} areas={scene.areas} areaTool={areas.tool} onAreaPreview={areas.preview} onAreaPlace={areas.place}
             areaPreviews={areas.previews} master={isMaster}
-            measuring={ruler.measuring} onRulerPreview={ruler.preview} rulerPreviews={ruler.previews}
+            measuring={ruler.measuring} rulerGrid={scene.grid} onRulerPreview={ruler.preview} rulerPreviews={ruler.previews}
             pendingMove={moves.pending} fightMarks={marks} attackRange={attackRange}
             stopAtLimit={(token) => stopsAtLimit(isMaster, fight?.fighterOf(token)?.id, fight?.encounter.activeCombatantId)}
             moveConfirm={{
