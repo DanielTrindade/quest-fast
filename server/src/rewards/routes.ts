@@ -3,7 +3,6 @@ import { and, count, eq, inArray } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { campaigns, characters, groupItems, rewardDistributions, type CharacterRow, type Db } from '@quest-fast/db';
 import {
-  CHARACTER_LIMITS,
   INVENTORY_LIMITS,
   REWARD_REQUEST_CONFLICT,
   applyCoinDelta,
@@ -14,6 +13,7 @@ import {
   splitCoins,
   type CoinSplit,
   type Coins,
+  type RewardCharacterRef,
   type RewardDistributedPayload,
   type RewardDistributionResponse,
   type RewardDistributionSummary,
@@ -99,15 +99,12 @@ export function rewardRoutes() {
 
       const reward = distribution.reward ?? null;
       const nextExperience = new Map<string, number>();
+      const xpCapped: RewardCharacterRef[] = [];
       if (reward?.kind === 'xp') {
         for (const row of recipients) {
           const applied = applyXpGain(row.experience, reward.xp);
-          if ('error' in applied) {
-            const error = applied.error === 'overflow'
-              ? `O limite de ${CHARACTER_LIMITS.experience.max.toLocaleString('pt-BR')} XP de ${row.name} foi atingido.`
-              : 'XP inválido.';
-            return failure(409, error);
-          }
+          if ('error' in applied) return failure(409, 'XP inválido.');
+          if (applied.capped) xpCapped.push({ id: row.id, name: row.name });
           nextExperience.set(row.id, applied.experience);
         }
       }
@@ -184,6 +181,7 @@ export function rewardRoutes() {
         kind: 'reward.distributed',
         characters: charactersSummary,
         reward,
+        ...(xpCapped.length > 0 ? { xpCapped } : {}),
         coins: coinsSummary,
         items,
       };
@@ -197,6 +195,7 @@ export function rewardRoutes() {
         requestId: distribution.requestId,
         characters: charactersSummary,
         reward,
+        ...(xpCapped.length > 0 ? { xpCapped } : {}),
         coins: coinsSummary,
         items,
       };

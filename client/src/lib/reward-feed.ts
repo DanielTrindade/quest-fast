@@ -1,4 +1,4 @@
-import { COINS, type Coins, type RewardDistributedPayload } from '@quest-fast/shared';
+import { CHARACTER_LIMITS, COINS, type Coins, type RewardDistributedPayload } from '@quest-fast/shared';
 import { COIN_LABELS } from './sheet-labels';
 
 export function coinsText(coins: Partial<Coins>): string {
@@ -18,6 +18,9 @@ export function rewardEventLines(payload: RewardDistributedPayload, userName: st
   const who = namesText(payload.characters.map((character) => character.name));
   if (payload.reward?.kind === 'xp') {
     lines.push(`${userName} distribuiu ${payload.reward.xp.toLocaleString('pt-BR')} XP para ${who}.`);
+    if (payload.xpCapped?.length) {
+      lines.push(`No teto de ${CHARACTER_LIMITS.experience.max.toLocaleString('pt-BR')} XP: ${namesText(payload.xpCapped.map((character) => character.name))}.`);
+    }
   }
   if (payload.reward?.kind === 'milestone') {
     lines.push(`${userName} registrou o marco “${payload.reward.milestone}” para ${who}.`);

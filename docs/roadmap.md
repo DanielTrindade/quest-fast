@@ -486,7 +486,7 @@ conteúdo. A #189 reutiliza os itens e as moedas.
 
 Distribuição de XP ou marcos e de tesouro pelo mestre (#189), no Preparo, com
 prévia antes de confirmar. O mestre escolhe personagens e dá XP (soma ao valor
-da ficha, teto 355.000) ou um marco (contador de evolução pendente, consumido
+da ficha e para no teto de 355.000, sem bloquear os outros) ou um marco (contador de evolução pendente, consumido
 quando o dono sobe o nível; o nível nunca muda sozinho), além de repartir
 moedas de tesouro novo por denominação, sem câmbio, com a sobra explícita indo
 para o baú, e atribuir itens novos a destinatários. A rota é só do mestre e

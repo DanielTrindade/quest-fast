@@ -244,10 +244,32 @@ test('a recipient from another campaign answers 404 and changes nothing', async 
   assert.equal((await feedOf(s.master, s)).filter((event) => event.type === 'reward.distributed').length, 0);
 });
 
+test('a character at the XP cap does not hold back the others', async () => {
+  const s = await setup();
+  await saveSheet(s.otherPlayer, s, s.mira.id, 'Mira', { experience: 355000 });
+  const response = await distribute(s.master, s, {
+    requestId: requestId(),
+    characterIds: [s.kaelen.id, s.mira.id],
+    reward: { kind: 'xp', xp: 2000 },
+  });
+  assert.equal(response.status, 201);
+  const { distribution, event } = await body<RewardDistributionResponse>(response);
+  assert.deepEqual(distribution.xpCapped, [{ id: s.mira.id, name: 'Mira' }]);
+  assert.deepEqual(event.payload.xpCapped, distribution.xpCapped);
+  assert.equal((await characterOf(s.player, s, s.kaelen.id)).experience, 2000);
+  assert.equal((await characterOf(s.otherPlayer, s, s.mira.id)).experience, 355000);
+
+  await saveSheet(s.otherPlayer, s, s.mira.id, 'Mira', { experience: 354000 });
+  assert.equal((await distribute(s.master, s, {
+    requestId: requestId(), characterIds: [s.mira.id], reward: { kind: 'xp', xp: 2000 },
+  })).status, 201);
+  assert.equal((await characterOf(s.otherPlayer, s, s.mira.id)).experience, 355000);
+});
+
 test('a partial failure rolls back XP, coins, items, feed and the idempotency record', async () => {
   const s = await setup();
   await saveSheet(s.player, s, s.kaelen.id, 'Kaelen', { coins: { cp: 0, sp: 0, ep: 0, gp: 1, pp: 0 } });
-  await saveSheet(s.otherPlayer, s, s.mira.id, 'Mira', { experience: 354000 });
+  await saveSheet(s.otherPlayer, s, s.mira.id, 'Mira', { coins: { cp: 0, sp: 0, ep: 0, gp: 999_999, pp: 0 } });
   const id = requestId();
   const payload = {
     requestId: id,
@@ -258,16 +280,16 @@ test('a partial failure rolls back XP, coins, items, feed and the idempotency re
   };
   const refused = await distribute(s.master, s, payload);
   assert.equal(refused.status, 409);
-  assert.match((await body<{ error: string }>(refused)).error, /XP/);
+  assert.match((await body<{ error: string }>(refused)).error, /Mira/);
 
   assert.equal((await characterOf(s.player, s, s.kaelen.id)).experience, 0);
   assert.equal((await characterOf(s.player, s, s.kaelen.id)).coins.gp, 1);
-  assert.equal((await characterOf(s.otherPlayer, s, s.mira.id)).experience, 354000);
+  assert.equal((await characterOf(s.otherPlayer, s, s.mira.id)).experience, 0);
   assert.deepEqual((await inventoryOf(s.master, s)).coins, { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 });
   assert.deepEqual((await inventoryOf(s.master, s)).items, []);
   assert.equal((await feedOf(s.master, s)).filter((event) => event.type === 'reward.distributed').length, 0);
 
-  await saveSheet(s.otherPlayer, s, s.mira.id, 'Mira', { experience: 0 });
+  await saveSheet(s.otherPlayer, s, s.mira.id, 'Mira', { coins: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 } });
   assert.equal((await distribute(s.master, s, payload)).status, 201, 'failed request left no idempotency row');
 });
 

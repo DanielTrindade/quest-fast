@@ -44,6 +44,8 @@ export type RewardDistributionSummary = {
   requestId: string;
   characters: RewardCharacterRef[];
   reward: RewardGrant | null;
+  /** Who reached the XP cap and got less than the full amount; absent when nobody did. */
+  xpCapped?: RewardCharacterRef[];
   coins: CoinSplit | null;
   items: RewardItemSummary[];
 };
@@ -79,7 +81,8 @@ export function advancementStatus(level: number, experience: number, pendingMile
   return { nextLevel, pendingMilestones: pending, needsLevelUp: Boolean(nextLevel?.reached) || pending > 0 };
 }
 
-export function applyXpGain(current: number, gain: number): { experience: number } | { error: 'invalid' | 'overflow' } {
+/** A gain past the cap stops at it: one character at the top never holds back the others. */
+export function applyXpGain(current: number, gain: number): { experience: number; capped: boolean } | { error: 'invalid' } {
   if (
     !Number.isInteger(current) ||
     current < CHARACTER_LIMITS.experience.min ||
@@ -90,9 +93,8 @@ export function applyXpGain(current: number, gain: number): { experience: number
   ) {
     return { error: 'invalid' };
   }
-  const experience = current + gain;
-  if (experience > CHARACTER_LIMITS.experience.max) return { error: 'overflow' };
-  return { experience };
+  const max = CHARACTER_LIMITS.experience.max;
+  return { experience: Math.min(current + gain, max), capped: current + gain > max };
 }
 
 export function consumePendingMilestones(pending: number, fromLevel: number, toLevel: number): number {

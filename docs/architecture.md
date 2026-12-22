@@ -390,7 +390,9 @@ A rota é só do mestre e pode creditar fichas de outros jogadores (a exceção 
 crédito descrita em Autorização); todos os destinatários são da campanha, e
 personagem de outra campanha responde 404.
 
-O XP soma ao valor da ficha e tem o teto de 355.000; o marco incrementa
+O XP soma ao valor da ficha e para no teto de 355.000: quem já está nele fica
+como está, sem impedir a distribuição aos outros, e o feed diz quem parou no
+teto (`xpCapped`). O marco incrementa
 `characters.pending_milestones` sem virar XP. O nível nunca muda sozinho: o
 app só avisa quando o XP alcança o limiar 5e do próximo nível ou quando há
 marco pendente. O dono consome o marco ao subir o nível na edição da ficha, e
@@ -403,8 +405,7 @@ Tudo acontece numa transação SQLite: fichas, moedas do baú, itens, evento
 pedido devolve a resposta gravada sem aplicar nada de novo, e o mesmo UUID com
 outro corpo responde 409: o cliente avisa que a distribuição anterior pode ter
 sido aplicada, manda conferir o feed e gera outro UUID para a próxima
-tentativa. Qualquer recusa no meio (XP estourando o teto,
-moedas passando de 999.999, limite de 500 itens) desfaz a distribuição
+tentativa. Qualquer recusa no meio (moedas passando de 999.999, limite de 500 itens) desfaz a distribuição
 inteira, inclusive o registro de idempotência. A mesa arquivada recusa com o
 409 de sempre, e um evento no feed e `characters.changed`/`inventory.changed`
 avisam a sala.

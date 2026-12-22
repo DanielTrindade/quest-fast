@@ -74,13 +74,7 @@ function PreviewReward({ recipients, request }: { recipients: RewardRecipient[];
       <ul className={list} aria-label="XP por personagem">
         {recipients.map((recipient) => {
           const applied = applyXpGain(recipient.experience, reward.xp);
-          if ('error' in applied) {
-            return (
-              <li key={recipient.id} className="text-small text-danger-text [overflow-wrap:anywhere]">
-                <strong>{recipient.name}</strong>: ultrapassa o teto de {CHARACTER_LIMITS.experience.max.toLocaleString('pt-BR')} XP.
-              </li>
-            );
-          }
+          if ('error' in applied) return null;
           const next = nextLevelXp(recipient.level);
           const reached = Boolean(next && applied.experience >= next.xp);
           return (
@@ -88,6 +82,7 @@ function PreviewReward({ recipients, request }: { recipients: RewardRecipient[];
               <span>
                 <strong>{recipient.name}</strong>: {recipient.experience.toLocaleString('pt-BR')} → {applied.experience.toLocaleString('pt-BR')} XP.
               </span>
+              {applied.capped && <Badge>Teto de {CHARACTER_LIMITS.experience.max.toLocaleString('pt-BR')} XP</Badge>}
               {reached && next && <Badge variant="accent">Atinge o XP do nível {next.level}</Badge>}
             </li>
           );

@@ -41,6 +41,24 @@ export const XpComPrevia: Story = {
   },
 };
 
+export const XpNoTeto: Story = {
+  name: 'Personagem no teto não bloqueia os outros',
+  args: { characters: [recipients[0]!, { ...recipients[1]!, level: 20, experience: 355000 }] },
+  play: async ({ canvasElement }) => {
+    const [region] = within(canvasElement).getAllByRole('region', { name: /^Tema / });
+    const page = within(region!);
+    await userEvent.click(page.getByRole('checkbox', { name: /Kaelen/ }));
+    await userEvent.click(page.getByRole('checkbox', { name: /Mira/ }));
+    await userEvent.type(page.getByLabelText('XP para cada personagem'), '300');
+    await userEvent.click(page.getByRole('button', { name: 'Ver prévia' }));
+    const xpList = page.getByRole('list', { name: 'XP por personagem' });
+    await expect(xpList).toHaveTextContent('Kaelen: 900 → 1.200 XP');
+    await expect(xpList).toHaveTextContent('Mira: 355.000 → 355.000 XP');
+    await expect(within(xpList).getByText('Teto de 355.000 XP')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Confirmar distribuição' })).toBeEnabled();
+  },
+};
+
 export const MoedasComSobra: Story = {
   name: 'Moedas com sobra explícita',
   play: async ({ canvasElement }) => {

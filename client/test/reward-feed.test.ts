@@ -24,6 +24,11 @@ test('a reward event reads XP, milestone, split with remainder and items', () =>
     'Item: Poção de cura ×2 para Kaelen (Vermelha).',
   ]);
 
+  assert.deepEqual(rewardEventLines({ ...xp, coins: null, items: [], xpCapped: [{ id: 'c2', name: 'Mira' }] }, 'Lia Martins'), [
+    'Lia Martins distribuiu 300 XP para Kaelen e Mira.',
+    'No teto de 355.000 XP: Mira.',
+  ]);
+
   const milestone: RewardDistributedPayload = {
     kind: 'reward.distributed',
     characters: [{ id: 'c1', name: 'Kaelen' }],

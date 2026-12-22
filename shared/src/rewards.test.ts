@@ -47,11 +47,12 @@ test('advancement only signals the next level threshold or a pending milestone; 
   assert.equal(advancementStatus(20, 355000, 2).needsLevelUp, true);
 });
 
-test('XP gains add to the sheet, refusing non-positive values and the 355.000 cap', () => {
-  assert.deepEqual(applyXpGain(1500, 300), { experience: 1800 });
-  assert.deepEqual(applyXpGain(0, REWARD_LIMITS.xp.max), { experience: 355000 });
-  assert.deepEqual(applyXpGain(300000, 55000), { experience: 355000 });
-  assert.deepEqual(applyXpGain(300000, 55001), { error: 'overflow' });
+test('XP gains add to the sheet, stopping at 355.000 and refusing non-positive values', () => {
+  assert.deepEqual(applyXpGain(1500, 300), { experience: 1800, capped: false });
+  assert.deepEqual(applyXpGain(0, REWARD_LIMITS.xp.max), { experience: 355000, capped: false });
+  assert.deepEqual(applyXpGain(300000, 55000), { experience: 355000, capped: false });
+  assert.deepEqual(applyXpGain(300000, 55001), { experience: 355000, capped: true });
+  assert.deepEqual(applyXpGain(355000, 300), { experience: 355000, capped: true });
   assert.deepEqual(applyXpGain(0, 0), { error: 'invalid' });
   assert.deepEqual(applyXpGain(0, -10), { error: 'invalid' });
   assert.deepEqual(applyXpGain(0, 1.5), { error: 'invalid' });

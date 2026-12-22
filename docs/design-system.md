@@ -443,7 +443,7 @@ A #189 põe a distribuição de XP ou marcos e de tesouro no Preparo do mestre
   recompensa (XP, Marco ou Só tesouro), o total de moedas por denominação e os
   itens com destinatário. "Ver prévia" valida com o mesmo parser do servidor e
   mostra o que vai mudar: XP atual → novo e selo quando alcança o próximo
-  nível, marcos que ficarão pendentes, divisão por denominação com a sobra
+  nível ou para no teto de XP, marcos que ficarão pendentes, divisão por denominação com a sobra
   explícita para o baú e itens por destinatário. "Confirmar distribuição" só
   então envia o pedido com o UUID do cliente; erro do servidor aparece na
   prévia sem perder os dados.
