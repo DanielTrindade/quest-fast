@@ -249,6 +249,22 @@ test('hiding a ruler\'s place after it was seen still lets its clear through', a
   });
 });
 
+test('clearing a ruler after its scene was closed tells nobody', async () => {
+  await withSockets(async (s, { lia, rafael }) => {
+    const { scene: next } = await scene(s, false);
+    const { scene: closed } = await scene(s);
+    const toPlayer = rulers(rafael);
+    lia.send(ruler(closed.id, [{ x: 100, y: 100 }], true));
+    await until(() => toPlayer.length === 1);
+    await send(s.master, `${s.root}/scenes/active`, 'PUT', { sceneId: next.id });
+    lia.send(ruler(closed.id, null));
+    // The next one the player gets: a leaked clear would have come first.
+    lia.send(ruler(next.id, [{ x: 200, y: 200 }]));
+    await until(() => toPlayer.length > 1);
+    assert.equal(toPlayer[1]!.sceneId, next.id);
+  });
+});
+
 test('the longest path is delivered, and the socket stays open', async () => {
   await withSockets(async (s, { lia, rafael }) => {
     const { scene: opened } = await scene(s);

@@ -148,8 +148,8 @@ function relayPreview(
   );
 }
 
-/** The last path relayed: its scene, its author's name and who could see it then. */
-type RulerState = { last: { sceneId: string; name: string; canSee: (viewer: Viewer) => boolean } | null };
+/** The last path relayed: its scene and who could see it then. */
+type RulerState = { last: { sceneId: string; canSee: (viewer: Viewer) => boolean } | null };
 
 /**
  * Relays the ruler's path to whoever may see it, the sender excepted, with
@@ -163,24 +163,19 @@ function relayRuler(
   message: Extract<ClientSocketMessage, { type: 'ruler.preview' }>,
   state: RulerState,
 ) {
-  const { sceneId, done } = message;
-  const publish = (points: typeof message.points, { name, canSee }: NonNullable<RulerState['last']>) =>
-    deps.hub.publishRulerPreview(
-      connection.campaignId,
-      { sceneId, by: { userId: connection.userId, name }, points, done, ts: Date.now() },
-      canSee,
-      connection.socket,
-    );
-  if (!message.points) {
-    const { last } = state;
-    if (last?.sceneId !== sceneId) return;
-    state.last = null;
-    publish(null, last);
-    return;
-  }
+  const { sceneId, points, done } = message;
+  // A clear too: nobody hears of a scene that is no longer open.
   const audience = previewAudience(deps.db, connection, sceneId);
   if (!audience) return;
-  const points = message.points.map(({ x, y }) => clampToMap(x, y, audience.map.width, audience.map.height));
-  state.last = { sceneId, name: audience.name, canSee: audience.canSeeRuler(points) };
-  publish(points, state.last);
+  const shown = points?.map(({ x, y }) => clampToMap(x, y, audience.map.width, audience.map.height)) ?? null;
+  const { last } = state;
+  state.last = shown && { sceneId, canSee: audience.canSeeRuler(shown) };
+  const told = state.last ?? last;
+  if (told?.sceneId !== sceneId) return;
+  deps.hub.publishRulerPreview(
+    connection.campaignId,
+    { sceneId, by: { userId: connection.userId, name: audience.name }, points: shown, done, ts: Date.now() },
+    told.canSee,
+    connection.socket,
+  );
 }
