@@ -5,7 +5,7 @@ import { clampToMap, readRulerPoints, validateAreaGeometry, type ClientSocketMes
 import type { TokenLocks } from '../scenes/locks.ts';
 import { previewAudience } from '../scenes/preview.ts';
 import { movingAudience } from '../scenes/tokens.ts';
-import type { EventHub, Viewer } from './hub.ts';
+import type { EventHub, Receiver, Viewer } from './hub.ts';
 
 /** Largest message a client may send; a `token.move` is well under 100 bytes, an `area.preview` under 300, the longest `ruler.preview` under 600. */
 export const INBOUND_MAX_BYTES = 1024;
@@ -78,9 +78,9 @@ export function receiveFrom(
 ) {
   const allowed = createRateLimit();
   // Who this socket's last reference area was sent to: only they are told it was cleared.
-  const preview: PreviewState = { last: null };
+  const preview: DrawnState = { last: null };
   // And who its last ruler was sent to: only they are told it was cleared.
-  const ruler: RulerState = { last: null };
+  const ruler: DrawnState = { last: null };
   return (data: Buffer | ArrayBuffer | Buffer[], isBinary: boolean) => {
     if (isBinary || !allowed()) return;
     const message = parseClientMessage(data.toString());
@@ -112,22 +112,24 @@ export function receiveFrom(
   };
 }
 
-/** The last area relayed: its scene and who could see it then. */
-type PreviewState = { last: { sceneId: string; canSee: (viewer: Viewer) => boolean } | null };
+/**
+ * The last drawing relayed: its scene and the connections it went to. Not
+ * who could see it: a clear judged anew, by today's fog or for someone who
+ * joined since, would tell of a drawing they never got.
+ */
+type DrawnState = { last: { sceneId: string; sentTo: ReadonlySet<WebSocket> } | null };
 
 /**
  * Relays a reference area to whoever may see it, the sender excepted, with
  * the fog checked at the origin that goes out (kept on the map). A clear
- * goes to whoever could see the last area when it went out, on its scene:
- * asking today's fog, or another scene's, would tell a player of an area
- * they never got. One let go still stands on the table, so who saw it is
- * kept until it is cleared or replaced.
+ * goes only to the connections the last area went to; one let go still
+ * stands on the table, so they are kept until it is cleared or replaced.
  */
 function relayPreview(
   deps: { db: Db; hub: EventHub },
   connection: Viewer & { campaignId: string; socket: WebSocket },
   message: Extract<ClientSocketMessage, { type: 'area.preview' }>,
-  state: PreviewState,
+  state: DrawnState,
 ) {
   const { sceneId, area, done } = message;
   // A clear too: nobody hears of a scene that is no longer open.
@@ -135,31 +137,28 @@ function relayPreview(
   if (!audience) return;
   const shown = area && { ...area, ...clampToMap(area.x, area.y, audience.map.width, audience.map.height) };
   const { last } = state;
-  state.last = shown && { sceneId, canSee: audience.canSeeAt(shown) };
-  const told = state.last ?? last;
-  if (told?.sceneId !== sceneId) return;
-  deps.hub.publishAreaPreview(
+  const canSee: (receiver: Receiver) => boolean = shown
+    ? audience.canSeeAt(shown)
+    : ({ socket }) => last?.sceneId === sceneId && last.sentTo.has(socket);
+  const sentTo = deps.hub.publishAreaPreview(
     connection.campaignId,
     { sceneId, by: { userId: connection.userId, name: audience.name }, area: shown, done, ts: Date.now() },
-    told.canSee,
+    canSee,
     connection.socket,
   );
+  state.last = shown && { sceneId, sentTo };
 }
-
-/** The last path relayed: its scene and who could see it then. */
-type RulerState = { last: { sceneId: string; canSee: (viewer: Viewer) => boolean } | null };
 
 /**
  * Relays the ruler's path to whoever may see it, the sender excepted, with
- * the fog checked on every point that goes out. A clear goes to whoever could
- * see the last path when it went out, on its scene: asking today's fog, or
- * another scene's, would tell a player of a ruler they never got.
+ * the fog checked on every point that goes out. A clear goes only to
+ * the connections the last path went to.
  */
 function relayRuler(
   deps: { db: Db; hub: EventHub },
   connection: Viewer & { campaignId: string; socket: WebSocket },
   message: Extract<ClientSocketMessage, { type: 'ruler.preview' }>,
-  state: RulerState,
+  state: DrawnState,
 ) {
   const { sceneId, points, done } = message;
   // A clear too: nobody hears of a scene that is no longer open.
@@ -167,13 +166,14 @@ function relayRuler(
   if (!audience) return;
   const shown = points?.map(({ x, y }) => clampToMap(x, y, audience.map.width, audience.map.height)) ?? null;
   const { last } = state;
-  state.last = shown && { sceneId, canSee: audience.canSeeRuler(shown) };
-  const told = state.last ?? last;
-  if (told?.sceneId !== sceneId) return;
-  deps.hub.publishRulerPreview(
+  const canSee: (receiver: Receiver) => boolean = shown
+    ? audience.canSeeRuler(shown)
+    : ({ socket }) => last?.sceneId === sceneId && last.sentTo.has(socket);
+  const sentTo = deps.hub.publishRulerPreview(
     connection.campaignId,
     { sceneId, by: { userId: connection.userId, name: audience.name }, points: shown, done, ts: Date.now() },
-    told.canSee,
+    canSee,
     connection.socket,
   );
+  state.last = shown && { sceneId, sentTo };
 }

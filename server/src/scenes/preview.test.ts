@@ -31,7 +31,7 @@ function previews(socket: WebSocket): Preview[] {
 const sphere = (x: number, y: number) => ({ shape: 'sphere', size: 6, width: 1.5, x, y, angle: 0 });
 
 /** A real server with the master's and two players' sockets, always closed at the end. */
-async function withSockets(run: (s: Setup, sockets: { lia: WebSocket; rafael: WebSocket; bia: WebSocket }) => Promise<void>) {
+async function withSockets(run: (s: Setup, sockets: { lia: WebSocket; rafael: WebSocket; bia: WebSocket; join: (code: keyof typeof PROFILES) => Promise<WebSocket> }) => Promise<void>) {
   const server = await createTestServer(PROFILES, {});
   const open: WebSocket[] = [];
   try {
@@ -42,7 +42,7 @@ async function withSockets(run: (s: Setup, sockets: { lia: WebSocket; rafael: We
       await new Promise((resolve) => socket.once('open', resolve));
       return socket;
     };
-    await run(s, { lia: await socketOf('lia'), rafael: await socketOf('rafael'), bia: await socketOf('bia') });
+    await run(s, { lia: await socketOf('lia'), rafael: await socketOf('rafael'), bia: await socketOf('bia'), join: socketOf });
   } finally {
     for (const socket of open) socket.terminate();
     await server.close();
@@ -177,6 +177,26 @@ test('clearing a reference area after its scene was closed tells nobody', async 
     lia.send(JSON.stringify({ type: 'area.preview', sceneId: next.id, area: sphere(200, 200), done: false }));
     await until(() => toPlayer.length > 1);
     assert.equal(toPlayer[1]!.sceneId, next.id);
+  });
+});
+
+test('whoever joins after an area was drawn is not told of its clear', async () => {
+  await withSockets(async (s, { lia, rafael, join }) => {
+    const { scene: opened, path } = await scene(s);
+    await send(s.master, path, 'PATCH', { fogEnabled: true });
+    await send(s.master, `${path}/fog`, 'POST', { mode: 'reveal', shape: { kind: 'all' } });
+    const toPresent = previews(rafael);
+    lia.send(JSON.stringify({ type: 'area.preview', sceneId: opened.id, area: sphere(100, 100), done: true }));
+    await until(() => toPresent.length === 1);
+    await send(s.master, `${path}/fog`, 'POST', { mode: 'hide', shape: { kind: 'all' } });
+    const toLate = previews(await join('bia'));
+    lia.send(JSON.stringify({ type: 'area.preview', sceneId: opened.id, area: null, done: false }));
+    await until(() => toPresent.length === 2);
+    await send(s.master, `${path}/fog`, 'POST', { mode: 'reveal', shape: { kind: 'all' } });
+    lia.send(JSON.stringify({ type: 'area.preview', sceneId: opened.id, area: sphere(200, 100), done: false }));
+    await until(() => toPresent.length === 3 && toLate.length > 0);
+    assert.deepEqual(toPresent.map((message) => message.area?.x ?? null), [100, null, 200]);
+    assert.deepEqual(toLate.map((message) => message.area?.x ?? null), [200]);
   });
 });
 
@@ -327,6 +347,26 @@ test('clearing a ruler after its scene was closed tells nobody', async () => {
     lia.send(ruler(next.id, [{ x: 200, y: 200 }]));
     await until(() => toPlayer.length > 1);
     assert.equal(toPlayer[1]!.sceneId, next.id);
+  });
+});
+
+test('whoever joins after a ruler was drawn is not told of its clear', async () => {
+  await withSockets(async (s, { lia, rafael, join }) => {
+    const { scene: opened, path } = await scene(s);
+    await send(s.master, path, 'PATCH', { fogEnabled: true });
+    await send(s.master, `${path}/fog`, 'POST', { mode: 'reveal', shape: { kind: 'all' } });
+    const toPresent = rulers(rafael);
+    lia.send(ruler(opened.id, [{ x: 100, y: 100 }], true));
+    await until(() => toPresent.length === 1);
+    await send(s.master, `${path}/fog`, 'POST', { mode: 'hide', shape: { kind: 'all' } });
+    const toLate = rulers(await join('bia'));
+    lia.send(ruler(opened.id, null, false));
+    await until(() => toPresent.length === 2);
+    await send(s.master, `${path}/fog`, 'POST', { mode: 'reveal', shape: { kind: 'all' } });
+    lia.send(ruler(opened.id, [{ x: 200, y: 100 }], false));
+    await until(() => toPresent.length === 3 && toLate.length > 0);
+    assert.deepEqual(toPresent.map((message) => message.points?.[0]?.x ?? null), [100, null, 200]);
+    assert.deepEqual(toLate.map((message) => message.points?.[0]?.x ?? null), [200]);
   });
 });
 

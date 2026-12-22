@@ -7,10 +7,10 @@ export { NOT_A_MEMBER_CLOSE_CODE };
 /** Who sits behind a socket: what every projection and redaction needs. */
 export type Viewer = { role: Role; userId: string };
 
-type Connection = Viewer & {
-  campaignId: string;
-  socket: WebSocket;
-};
+/** One open connection of a viewer. */
+export type Receiver = Viewer & { socket: WebSocket };
+
+type Connection = Receiver & { campaignId: string };
 
 /**
  * One room per campaign, decided at the handshake: a socket never changes
@@ -57,25 +57,26 @@ export type EventHub = {
     except?: WebSocket,
   ): void;
   /**
-   * Relays a reference area someone draws to each connection whose viewer
-   * `canSee` it, but the one that sent it. Never saved.
+   * Relays a reference area someone draws to each connection that `canSee`
+   * it, but the one that sent it. Never saved. Returns who it went to, so a
+   * clear reaches them and nobody else.
    */
   publishAreaPreview(
     campaignId: string,
     preview: Omit<Extract<SocketMessage, { type: 'area.previewing' }>, 'type'>,
-    canSee: (viewer: Viewer) => boolean,
+    canSee: (receiver: Receiver) => boolean,
     except?: WebSocket,
-  ): void;
+  ): Set<WebSocket>;
   /**
-   * Relays the ruler's path someone measures to each connection whose viewer
-   * `canSee` it, but the one that sent it. Never saved.
+   * Relays the ruler's path someone measures to each connection that `canSee`
+   * it, but the one that sent it. Never saved. Returns who it went to.
    */
   publishRulerPreview(
     campaignId: string,
     preview: Omit<Extract<SocketMessage, { type: 'ruler.previewing' }>, 'type'>,
-    canSee: (viewer: Viewer) => boolean,
+    canSee: (receiver: Receiver) => boolean,
     except?: WebSocket,
-  ): void;
+  ): Set<WebSocket>;
   /** Sends `chat.message` to the whole room: every member reads the same chat. */
   publishChat(campaignId: string, message: ChatMessageView): void;
   /** Sends `chat.removed` to the whole room; the removed text is never sent again. */
@@ -96,16 +97,19 @@ export function createEventHub(): EventHub {
   const rooms = new Map<string, Set<WebSocket>>();
   const connections = new WeakMap<WebSocket, Connection>();
 
+  /** Sends each connection its message, if it has one; returns the sockets that got theirs. */
   function send(campaignId: string, message: (connection: Connection) => SocketMessage | null, except?: WebSocket) {
-    const room = rooms.get(campaignId);
-    if (!room) return;
-    for (const socket of room) {
+    const sent = new Set<WebSocket>();
+    for (const socket of rooms.get(campaignId) ?? []) {
       if (socket === except) continue;
       const connection = connections.get(socket);
       if (!connection || socket.readyState !== socket.OPEN) continue;
       const outgoing = message(connection);
-      if (outgoing) socket.send(JSON.stringify(outgoing));
+      if (!outgoing) continue;
+      socket.send(JSON.stringify(outgoing));
+      sent.add(socket);
     }
+    return sent;
   }
 
   const hub: EventHub = {
@@ -183,11 +187,11 @@ export function createEventHub(): EventHub {
     },
 
     publishAreaPreview(campaignId, preview, canSee, except) {
-      send(campaignId, (connection) => (canSee(connection) ? { type: 'area.previewing', ...preview } : null), except);
+      return send(campaignId, (connection) => (canSee(connection) ? { type: 'area.previewing', ...preview } : null), except);
     },
 
     publishRulerPreview(campaignId, preview, canSee, except) {
-      send(campaignId, (connection) => (canSee(connection) ? { type: 'ruler.previewing', ...preview } : null), except);
+      return send(campaignId, (connection) => (canSee(connection) ? { type: 'ruler.previewing', ...preview } : null), except);
     },
 
     publishChat(campaignId, message) {
