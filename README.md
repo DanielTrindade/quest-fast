@@ -242,10 +242,13 @@ O token do backup fica fora do `app.env`, então o app nunca o enxerga.
 
 **Com domínio**, aponte registros A para o IP estático da VM, ponha o endereço
 principal em `SITE_ADDRESS` (só o host, sem `https://`) e os demais em
-`REDIRECT_ADDRESSES`, separados por vírgula: o Caddy tira certificado para
-todos e redireciona os extras para o principal, com o caminho preservado.
+`REDIRECT_ADDRESSES`, separados por vírgula e espaço (sem o espaço, o Caddy
+recusa a lista): ele tira certificado para todos e redireciona os extras para o principal, com o caminho preservado.
 `DISCORD_REDIRECT_URI` usa o endereço principal e precisa estar cadastrada no
-Discord antes da troca. A sessão é por domínio: ao trocar, cada pessoa entra de
+Discord antes da troca. Com deploy automático, troque também a variável
+`PRODUCTION_URL` do environment `producao` para o endereço principal: no
+antigo, o CI aceitaria o redirecionamento como sucesso mesmo com o app fora do
+ar. A sessão é por domínio: ao trocar, cada pessoa entra de
 novo, sem perder dados.
 
 ```sh
