@@ -11,3 +11,7 @@
 
 	reverse_proxy app:3000
 }
+
+{$REDIRECT_ADDRESSES} {
+	redir https://{$SITE_ADDRESS}{uri} permanent
+}
