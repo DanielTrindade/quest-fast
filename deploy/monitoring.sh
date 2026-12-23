@@ -54,16 +54,13 @@ done
 
 # No Git Bash, o MSYS converteria /api/health num caminho do Windows, e o check
 # passaria a testar a SPA, que responde 200 a qualquer rota.
-check=$(first monitoring uptime list-configs --filter="displayName=\"quest-fast health\"" --format='value(name)')
+checks=$(g monitoring uptime list-configs --filter="displayName=\"quest-fast health\"" \
+  --format='value(name,monitoredResource.labels.host)') || fail "falhou ao listar as verificações"
+check=$(printf '%s\n' "$checks" | awk -v host="$host" '$2 == host { print $1; exit }')
+stale=$(printf '%s\n' "$checks" | awk -v keep="$check" 'NF && $1 != keep { print $1 }')
 if [ -n "$check" ]; then
-  current_host=$(g monitoring uptime describe "$check" --format='value(monitoredResource.labels.host)')
-  if [ "$current_host" != "$host" ]; then
-    g monitoring uptime delete "$check" --quiet
-    check=
-  else
-    MSYS2_ARG_CONV_EXCL='--path=' g monitoring uptime update "$check" \
-      --path=/api/health --period=5 --timeout=10 --set-regions="$regions"
-  fi
+  MSYS2_ARG_CONV_EXCL='--path=' g monitoring uptime update "$check" \
+    --path=/api/health --period=5 --timeout=10 --set-regions="$regions"
 fi
 if [ -z "$check" ]; then
   check=$(MSYS2_ARG_CONV_EXCL='--path=' g monitoring uptime create "quest-fast health" \
@@ -156,4 +153,9 @@ for policy in health memory thrashing; do
   else
     g monitoring policies create --policy-from-file="$tmp/$policy.json"
   fi
+done
+
+# Só agora: o Google recusa apagar uma verificação que um alerta ainda usa.
+for c in $stale; do
+  g monitoring uptime delete "$c" --quiet
 done
