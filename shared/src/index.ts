@@ -351,6 +351,8 @@ export type {
   CharacterSheet,
   DamageRoll,
   CharacterSummary,
+  PartyMember,
+  PartyResponse,
   MyCharacter,
   MyCharacterListResponse,
   CombatantControlInput,

@@ -296,6 +296,26 @@ export type CharacterSummary = {
 };
 
 export type CharacterListResponse = { characters: CharacterSummary[] };
+
+/**
+ * One line of the master's group panel (#185): an active character with the
+ * numbers that count now, under the effects of the running fight.
+ */
+export type PartyMember = Pick<
+  CharacterSheet,
+  'id' | 'name' | 'class' | 'level' | 'ownerId' | 'ownerName' | 'avatarUrl' | 'hpCurrent' | 'hpTemp' | 'conditions' | 'concentrating' | 'heroicInspiration'
+> & {
+  /** The sheet's armor class, before the effects. */
+  acBase: number;
+  /** Under the effects (Shield of Faith). */
+  ac: number;
+  /** Under the effects (Aid). */
+  hpMax: number;
+  passivePerception: number;
+};
+
+/** Only the master reads it. */
+export type PartyResponse = { party: PartyMember[] };
 export type CharacterResponse = { character: CharacterSheet };
 
 /** A sheet in the account gallery, with the campaign it belongs to and whether that campaign is archived. */
