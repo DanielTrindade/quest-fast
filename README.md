@@ -249,8 +249,8 @@ Discord antes da troca. A sessão é por domínio: ao trocar, cada pessoa entra 
 novo, sem perder dados.
 
 ```sh
-SITE_ADDRESS=www.seu-dominio
-REDIRECT_ADDRESSES=seu-dominio, 34-1-2-3.sslip.io
+SITE_ADDRESS=seu-dominio
+REDIRECT_ADDRESSES=www.seu-dominio, 34-1-2-3.sslip.io
 ```
 
 **Sem domínio**, use o [sslip.io](https://sslip.io): o IP `34.1.2.3` vira
