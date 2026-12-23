@@ -7,7 +7,7 @@ set -eu
 
 email=${1:?uso: sh deploy/monitoring.sh <email para os alertas>}
 config=${GCLOUD_CONFIG-quest-fast}
-host=${HOST:-34-44-15-122.sslip.io}
+host=${HOST:-www.questfast.com.br}
 vm=${VM:-quest-fast}
 regions=usa-iowa,usa-virginia,south-america
 
