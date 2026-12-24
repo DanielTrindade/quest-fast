@@ -662,8 +662,12 @@ que o `TokenView` do mestre traz `combatantHidden`.
   e sobrepostos a zero. `tokenAreaCells` e `tokenInArea`, em
   `shared/src/areas.ts`, cruzam as casas ocupadas com as da área: qualquer
   casa basta, inclusive só a borda de um token grande, e a #196 usa essa
-  interseção para pré-selecionar alvos. O alcance desenhado (`reachArea`) cresce
-  a partir das casas ocupadas; o movimento continua cobrando o deslocamento da
+  interseção para pré-selecionar alvos. Um token preso na borda do mapa ocupa a
+  última casa com o centro no mapa, a mesma regra das áreas. O alcance de um
+  ataque (`attackArea`) cresce a partir das casas ocupadas; o de movimento
+  (`reachArea`), a partir da casa em que está o centro, a mesma de onde o
+  servidor cobra, para um token fora do encaixe não mostrar um destino que o
+  servidor recusa. O movimento continua cobrando o deslocamento da
   criatura, uma vez, sem multiplicar pelas casas que ela ocupa, e o alcance
   segue só informativo.
 - **Travas em memória, num só processo.** `createTokenLocks` guarda quem

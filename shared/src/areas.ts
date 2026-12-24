@@ -236,7 +236,7 @@ export function tokenAreaCells(
   map: { width: number; height: number },
   reach = 0,
 ): AreaCell[] {
-  const footprint = occupiedCells(token, grid);
+  const footprint = occupiedCells(token, grid, map);
   if (footprint.length === 0) return [];
   const covered = new Set(areaCells(area, grid, map, reach).map(cellKey));
   return footprint.filter((cell) => covered.has(cellKey(cell)));

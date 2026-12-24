@@ -317,6 +317,7 @@ export {
   SQUARE_METERS,
   TURN_LIMITS,
   TURN_SPENDS,
+  attackArea,
   attackSpend,
   classAttacksPerAction,
   defaultAttackCost,

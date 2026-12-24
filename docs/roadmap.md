@@ -195,7 +195,7 @@ Imenso 4×4; o Minúsculo segue desenhado com meia casa), mesmo quando o token
 está fora do encaixe; a distância entre dois
 tokens sai das casas ocupadas mais próximas, com a diagonal valendo uma casa,
 e a área pega o token quando atinge qualquer uma das suas casas, inclusive só
-a borda de um grande. O alcance desenhado cresce a partir das casas ocupadas;
+a borda de um grande. O alcance de um ataque cresce a partir das casas ocupadas;
 o movimento continua cobrando o deslocamento da criatura, sem multiplicar
 pelas casas que ela ocupa, e o alcance segue só informativo.
 A interseção token/área fica pronta em `shared/` para a #196. (#194)
