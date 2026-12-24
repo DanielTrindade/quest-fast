@@ -1,5 +1,5 @@
 import type { CombatantView, TokenView } from './api.ts';
-import { anchorReach, tokenInArea, type AreaGeometry } from './areas.ts';
+import { anchorReach, tokensInArea, type AreaGeometry } from './areas.ts';
 import type { GridSettings } from './battlefield.ts';
 import { COMBAT_LIMITS } from './combat.ts';
 
@@ -77,7 +77,7 @@ export function areaTargets({
     angle: area.angle,
   };
   const reach = anchor ? anchorReach(anchor.size) : 0;
-  const hitTokens = sceneTokens.filter((token) => tokenInArea(token, geometry, grid, map, reach));
+  const hitTokens = tokensInArea(sceneTokens, geometry, grid, map, reach);
   const seen = new Set<string>();
   const hits: string[] = [];
   for (const combatant of combatants) {

@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { GridSettings, TokenView } from '@quest-fast/shared';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { CombatantAttacks } from '../components/CombatantAttacks';
-import { AreaTargetContext, type AreaTargetChannel, type AreaTargetSelection } from '../lib/area-target-context';
+import { AreaTargetContext, editedSelection, type AreaTargetChannel, type AreaTargetSelection } from '../lib/area-target-context';
 import type { AreaTargetReference, AreaTargetScene } from '../lib/area-targets';
 import { AttackRangeContext, sameOwner, type ShownAttackRange } from '../lib/attack-range-context';
 import { masterCombatants, playerCombatants } from './fixtures/encounters';
@@ -107,6 +107,8 @@ const areaScene: AreaTargetScene = {
 const areaReference: AreaTargetReference = {
   sceneId: 's-area',
   geometry: { shape: 'cube', size: 4.5, width: 1.5, x: 0, y: 0, angle: 0 },
+  mapWidth: 100,
+  mapHeight: 100,
 };
 
 function WithAreaTargets({ children }: { children: ReactNode }) {
@@ -116,8 +118,8 @@ function WithAreaTargets({ children }: { children: ReactNode }) {
     rememberReference: () => {},
     scene: areaScene,
     selections,
-    setSelection: (key, targetIds) => setSelections((current) => ({ ...current, [key]: { targetIds, applied: null } })),
-    applyArea: (key, targetIds, applied) => setSelections((current) => ({ ...current, [key]: { targetIds, applied } })),
+    setSelection: (key, targetIds) => setSelections((current) => ({ ...current, [key]: editedSelection(current[key], targetIds) })),
+    applyArea: (key, targetIds, applied, hitIds) => setSelections((current) => ({ ...current, [key]: { targetIds, applied, hitIds } })),
   }), [selections]);
   return <AreaTargetContext value={channel}>{children}</AreaTargetContext>;
 }

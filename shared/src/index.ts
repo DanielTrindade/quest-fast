@@ -255,6 +255,7 @@ export {
   snapAreaOrigin,
   tokenAreaCells,
   tokenInArea,
+  tokensInArea,
   validateAreaGeometry,
   validateAreaInput,
   validateAreaPatch,

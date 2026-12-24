@@ -1,5 +1,4 @@
 import { createContext } from 'react';
-import type { AreaGeometry } from '@quest-fast/shared';
 import type { AreaTargetApplication, AreaTargetReference, AreaTargetScene } from './area-targets';
 
 export type AreaTargetSelection = {
@@ -8,6 +7,11 @@ export type AreaTargetSelection = {
   /** Everyone the last area hit, when over the cap: it outlives manual edits, to choose who stays. */
   hitIds?: readonly string[];
 };
+
+/** The selection after a manual edit: the notice goes, and who the area hit stays marked even with no one ticked. */
+export function editedSelection(known: AreaTargetSelection | undefined, targetIds: string[]): AreaTargetSelection {
+  return { targetIds, applied: null, hitIds: known?.hitIds };
+}
 
 /**
  * What the Mesa shares between the map's templates and the attacks in the
@@ -18,7 +22,7 @@ export type AreaTargetSelection = {
 export type AreaTargetChannel = {
   /** The last reference drawn locally on the open scene, if any. */
   reference: AreaTargetReference | null;
-  rememberReference: (sceneId: string, geometry: AreaGeometry) => void;
+  rememberReference: (reference: AreaTargetReference) => void;
   /** The open scene as this viewer received it, or null without a map. */
   scene: AreaTargetScene | null;
   /** Chosen target ids and the last area notice by attacker key; a manual edit stays and clears the notice. */

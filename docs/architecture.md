@@ -719,7 +719,7 @@ que o `TokenView` do mestre traz `combatantHidden`.
   receberam a última); quem assiste a descarta 1,5 s sem
   notícia, ou 5 s depois de solta, sem precisar de trava.
 - **Área pré-seleciona alvos (#196).** `areaTargets`, em
-  `shared/src/area-targets.ts`, usa `tokenInArea` para achar os tokens
+  `shared/src/area-targets.ts`, usa `tokensInArea` para achar os tokens
   atingidos, casa token de personagem pelo `characterId` e token de
   combatente pelo `combatantId`, e devolve os combatentes na ordem recebida
   (a da iniciativa), sem repetir. Trabalha só sobre a `SceneView` e o
@@ -732,7 +732,8 @@ que o `TokenView` do mestre traz `combatantHidden`.
   à mão; sem grid, a seleção
   continua manual. Na Mesa, o `AreaTargetProvider` (como o
   `AttackRangeProvider`) guarda a última geometria da referência desenhada
-  localmente, que some do mapa em 5 s, e a seleção de alvos por atacante,
+  localmente, que some do mapa em 5 s e acompanha a troca do mapa em
+  proporção, como os tokens e as áreas persistentes, e a seleção de alvos por atacante,
   compartilhada entre painéis. O `TargetPicker` só troca a seleção quando o
   atacante escolhe o gabarito (a referência recente ou uma área persistente
   da cena) e clica em "Aplicar área aos alvos"; a área persistente nunca

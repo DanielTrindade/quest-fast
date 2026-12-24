@@ -65,7 +65,7 @@ export const Jogador: Story = {
 export const SemAlvos: Story = { name: 'Sem alvos', args: { targets: [] } };
 
 const choices: TargetAreaControl['choices'] = [
-  { id: 'reference', label: 'Referência recente — Esfera de 6 m' },
+  { id: 'reference', label: 'Esfera de 6 m — referência recente' },
   { id: 'area:teia', label: 'Teia — Cubo de 6 m' },
 ];
 
@@ -130,7 +130,7 @@ export const AcimaDeVinte: Story = {
     targets: manyTargets,
     value: twentyIds,
     area: {
-      choices: [{ id: 'reference', label: 'Referência recente — Esfera de 9 m' }],
+      choices: [{ id: 'reference', label: 'Esfera de 9 m — referência recente' }],
       gridEnabled: true,
       applied: { templateName: 'Referência recente (Esfera de 9 m)', total: 24, selected: 20 },
       hitIds: manyTargets.slice(0, 24).map((target) => target.id),

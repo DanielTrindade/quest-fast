@@ -6,6 +6,9 @@ import type { RangeOwner } from './attack-range-context';
 export type AreaTargetReference = {
   sceneId: string;
   geometry: AreaGeometry;
+  /** The map it was drawn on: a replaced map changes the scale of its origin. */
+  mapWidth: number;
+  mapHeight: number;
 };
 
 export type AreaTargetScene = Pick<SceneView, 'id' | 'grid' | 'mapWidth' | 'mapHeight' | 'tokens' | 'areas'>;
@@ -31,7 +34,7 @@ export type AreaTemplateChoice = {
 
 /** The templates the attacker may apply: the last local reference and the scene's persistent areas. */
 export function areaTemplateChoices(
-  scene: Pick<AreaTargetScene, 'id' | 'tokens' | 'areas'>,
+  scene: Pick<AreaTargetScene, 'id' | 'mapWidth' | 'mapHeight' | 'tokens' | 'areas'>,
   reference: AreaTargetReference | null,
 ): AreaTemplateChoice[] {
   const choices: AreaTemplateChoice[] = [];
@@ -40,9 +43,13 @@ export function areaTemplateChoices(
     choices.push({
       id: 'reference',
       kind: 'reference',
-      label: `Referência recente — ${description}`,
+      label: `${description} — referência recente`,
       name: `Referência recente (${description})`,
-      geometry: reference.geometry,
+      geometry: {
+        ...reference.geometry,
+        x: reference.geometry.x * (scene.mapWidth / reference.mapWidth),
+        y: reference.geometry.y * (scene.mapHeight / reference.mapHeight),
+      },
       anchorTokenId: null,
     });
   }

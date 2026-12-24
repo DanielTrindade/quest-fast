@@ -74,7 +74,9 @@ export function useAreaControls(campaignId: string, scene: SceneView, isMaster: 
     error: create.isError ? errorMessage(create.error) : undefined,
     /** What the viewer draws, for the table; lost quietly when the socket is down. */
     preview: (area: AreaGeometry | null, done: boolean) => {
-      if (area && done) areaTargets?.rememberReference(scene.id, area);
+      if (area && done) {
+        areaTargets?.rememberReference({ sceneId: scene.id, geometry: area, mapWidth: scene.mapWidth, mapHeight: scene.mapHeight });
+      }
       send({ type: 'area.preview', sceneId: scene.id, area, done });
     },
     place: (geometry: AreaGeometry) => create.mutate(persistentInput(geometry)),

@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { AreaGeometry } from '@quest-fast/shared';
-import { AreaTargetContext, type AreaTargetChannel, type AreaTargetSelection } from '../../lib/area-target-context';
+import { AreaTargetContext, editedSelection, type AreaTargetChannel, type AreaTargetSelection } from '../../lib/area-target-context';
 import type { AreaTargetApplication, AreaTargetReference, AreaTargetScene } from '../../lib/area-targets';
 import { activeSceneQuery } from '../../lib/scene-cache';
 
@@ -28,14 +27,11 @@ export function AreaTargetProvider({ campaignId, children }: { campaignId: strin
   }, [scene]);
   const [reference, setReference] = useState<AreaTargetReference | null>(null);
   const [selections, setSelections] = useState<Readonly<Record<string, AreaTargetSelection>>>({});
-  const rememberReference = useCallback((sceneId: string, geometry: AreaGeometry) => {
-    setReference({ sceneId, geometry });
-  }, []);
   const setSelection = useCallback((key: string, targetIds: string[]) => {
     setSelections((current) => {
       const known = current[key];
       if (known && known.applied === null && sameIds(known.targetIds, targetIds)) return current;
-      return { ...current, [key]: { targetIds, applied: null, hitIds: targetIds.length > 0 ? known?.hitIds : undefined } };
+      return { ...current, [key]: editedSelection(known, targetIds) };
     });
   }, []);
   const applyArea = useCallback((key: string, targetIds: string[], applied: AreaTargetApplication, hitIds?: readonly string[]) => {
@@ -43,11 +39,11 @@ export function AreaTargetProvider({ campaignId, children }: { campaignId: strin
   }, []);
   const channel = useMemo<AreaTargetChannel>(() => ({
     reference,
-    rememberReference,
+    rememberReference: setReference,
     scene: sceneView,
     selections,
     setSelection,
     applyArea,
-  }), [reference, rememberReference, sceneView, selections, setSelection, applyArea]);
+  }), [reference, sceneView, selections, setSelection, applyArea]);
   return <AreaTargetContext value={channel}>{children}</AreaTargetContext>;
 }
