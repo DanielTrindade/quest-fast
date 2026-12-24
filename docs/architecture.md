@@ -73,6 +73,9 @@ parameter properties. Os imports levam a extensão `.ts`.
   ordem de iniciativa, avanço e recuo de turno, faixa de saúde, CD de
   concentração, teste contra a morte, numeração de cópias e limites do
   statblock.
+- `areas.ts`, `area-targets.ts`: formas de área em casas, casas atingidas,
+  visibilidade por papel/fog e a pré-seleção de alvos de um ataque em área
+  (#113, #196).
 - `effects.ts`: efeitos temporários do combate (Escudo da Fé, Auxílio,
   Lentidão): tipos de dano reconhecidos no texto do ataque, durações, queda
   pela concentração e os valores efetivos de CA, deslocamento, PV máximo e
@@ -142,7 +145,7 @@ src/
   auth/           OAuth do Discord e sessão em cookie
   campaigns/      campanhas, convite, membros e bloqueados
   invites/        prévia pública do convite, HTML com metas e cartão PNG
-  characters/     ficha, estado de sessão e rolagens pela ficha
+  characters/     ficha, estado de sessão, rolagens pela ficha e painel do grupo
   statblocks/     bestiário da campanha (só o mestre)
   combat/         encontros, iniciativa, turnos e a projeção por papel
   scenes/         cenas do VTT: mapa, grid, cena aberta e a projeção por papel
@@ -168,6 +171,7 @@ montado em `app.ts`:
 | `/api/invites` | `invites/` (público) |
 | `/invite/:code` | `invites/` (HTML do SPA com metas) |
 | `/api/campaigns/:campaignId/characters` | `characters/` |
+| `/api/campaigns/:campaignId/party` | `characters/` (só o mestre) |
 | `/api/campaigns/:campaignId/assets` | `assets/` |
 | `/api/campaigns/:campaignId/rolls` | `dice/` |
 | `/api/campaigns/:campaignId/feed` | `feed/` |
@@ -328,6 +332,10 @@ digitado de uma vez.
   para o dono, então quem sai de uma campanha deixa de ver as fichas dela.
   Ativar (`POST .../characters/:id/activate`) é só do dono; nem o mestre ativa
   o personagem de outro.
+- Painel do grupo (`GET /api/campaigns/:id/party`): só o mestre lê; jogador
+  recebe 403. Traz os personagens ativos com CA e PV máximo já sob os efeitos
+  do combate em andamento, e percepção passiva, condições, concentração e
+  inspiração. A lista `characters`, que a mesa toda lê, não ganha esses campos.
 - Mundo (`/api/campaigns/:id/world`): só o mestre escreve. O jogador lê as
   entradas públicas e as reveladas a ele; outra entrada responde 404, como se
   não existisse. As notas do mestre e a lista de quem vê saem só para o
@@ -442,6 +450,72 @@ disso o socket fecha com 1009), no máximo 40 mensagens por segundo por socket
 (o excedente é descartado sem resposta) e só quem tem a trava do token é
 repassado. Novos tipos de evento (combate, tokens) entram no mesmo canal, e o
 cliente tem fallback para tipos que ainda não sabe renderizar.
+
+### Retenção do feed
+
+**Decisão (#198):** o feed guarda o histórico completo da campanha, com a
+paginação por cursor que já existe. Não há descarte, arquivo nem limite de N
+eventos. A decisão foi tomada sem medições de volume real; o medidor descrito
+abaixo existe para rever essa decisão quando houver dados de uso.
+
+**Por quê.**
+
+- A Mesa não carrega o histórico inteiro: `GET /api/campaigns/:campaignId/feed`
+  entrega 50 eventos por padrão (`limit` aceita de 1 a 100) e usa o `id` do
+  evento mais antigo da página como cursor `before`.
+- O banco tem o índice `session_events_campaign_created_idx` em
+  `(campaign_id, created_at)`, e a ordenação desempata pelo `rowid` para manter
+  a ordem de inserção no mesmo segundo.
+- O feed é o registro do jogo e base do resumo de sessão (#187); apagar
+  eventos perderia histórico de forma irreversível. O chat já tem retenção
+  própria (as 500 últimas mensagens por campanha) e não passa pelo feed.
+- A escala alvo é uma mesa self-hosted por instância, da ordem de 10 usuários
+  e 3 conectados; sem medição real, escolher um N ou um arquivo seria
+  adivinhar.
+
+**O que a paginação não garante.** O custo não é constante. O cursor em
+`readFeed` (`server/src/events/feed.ts`) é uma condição
+`(created_at < cursor OR (created_at = cursor AND rowid < cursor.rowid))`, que
+não faz seek até o cursor: o SQLite percorre desde o evento mais novo da
+campanha até achar os mais antigos. A primeira página é rápida; a página funda
+cresce com o total de eventos. Em teste sintético com 300 mil linhas (dados
+sintéticos, não medição de uso), o tempo ficou na ordem de 1 ms na primeira
+página e de algumas dezenas de ms (~30 ms) na página funda, crescendo
+linearmente com o total de eventos da campanha; o número depende da máquina.
+Quando o sinal aparecer, a correção barata é trocar o `OR` do cursor por uma
+comparação de row value, `(created_at, rowid) < (?, ?)`, fazendo o SQLite usar
+o índice (`campaign_id=? AND created_at<?`) — na mesma página funda sintética,
+o revisor mediu 0,2–0,4 ms. É só direção, não está implementado. Do lado do
+navegador, páginas antigas carregadas e eventos ao vivo se acumulam na mesma
+lista do cache do feed (`lib/feed-cache.ts` e `SessionFeed.tsx`), sem limite
+explícito; recarregar a Mesa volta à página recente de 50 eventos.
+
+**Sinais para rever a decisão.** A decisão volta à mesa quando as medições ou o
+uso real mostrarem algum destes:
+
+- o tempo da página funda medido pelo script passar a uma espera perceptível ao
+  carregar histórico (ordem de centenas de milissegundos ou mais);
+- o tamanho do banco ou os bytes por campanha fizerem o backup, a cópia ou o
+  disco apertarem, ou o payload dos eventos dominar o arquivo;
+- a Mesa ficar lenta ou consumir memória demais no navegador com a lista de
+  eventos carregados — isso pede limitar a janela renderizada no cliente, sem
+  apagar o histórico do banco;
+- a #187 (resumo de sessão) ou outra feature precisar de retenção diferente.
+
+Se o custo persistente justificar, a direção a avaliar é manter os últimos N
+eventos **com arquivo** para consulta ao passado, não descarte definitivo.
+Qualquer mudança de política passa por medição real antes.
+
+**Medição.** `npm run measure:feed -- <arquivo.db>` abre o arquivo SQLite em
+modo somente leitura e imprime: o tamanho do arquivo, e por campanha (pelo id,
+sem nome) a quantidade de eventos, os bytes de payload (JSON em UTF-8) e o
+tempo mediano da primeira página e de uma página funda (a página mais antiga,
+com os 50 eventos mais antigos), usando o `readFeed` real como mestre; não
+imprime conteúdo de eventos nem dados pessoais. Rode
+numa **cópia do backup** (o backup do README já é uma cópia consistente), não
+no banco vivo. A imagem Docker não copia `scripts/`: rode a partir de um
+checkout do repositório com `npm ci`. A lógica e o teste estão em
+`server/src/feed/retention.ts` e `server/src/feed/retention.test.ts`.
 
 ### Chat da mesa
 
@@ -621,6 +695,25 @@ que o `TokenView` do mestre traz `combatantHidden`.
   abandonada ou a vez que passa devolvem o token, sem gastar. O alcance
   (`TokenView.reach`) é calculado no servidor, e o de criatura não chega ao
   jogador.
+- **Tamanho de criatura (#194).** Um token ocupa as casas do seu tamanho no
+  grid — Minúsculo e Pequeno/Médio 1×1, Grande 2×2, Enorme 3×3, Imenso 4×4 —
+  calculadas pela posição encaixada (`occupiedCells`, em
+  `shared/src/battlefield.ts`), mesmo quando está fora do encaixe; sem grid,
+  nenhuma. O token Minúsculo ocupa a casa inteira nas regras, mas é desenhado
+  com metade da largura dela (`tokenDiameter`). A distância entre dois tokens sai das casas ocupadas mais próximas,
+  com a diagonal valendo uma casa (`squaresBetweenTokens` e
+  `metersBetweenTokens`, em `shared/src/turn.ts`); adjacentes ficam a uma casa
+  e sobrepostos a zero. `tokenAreaCells` e `tokenInArea`, em
+  `shared/src/areas.ts`, cruzam as casas ocupadas com as da área: qualquer
+  casa basta, inclusive só a borda de um token grande, e a #196 usa essa
+  interseção para pré-selecionar alvos. Um token preso na borda do mapa ocupa a
+  última casa com o centro no mapa, a mesma regra das áreas. O alcance de um
+  ataque (`attackArea`) cresce a partir das casas ocupadas; o de movimento
+  (`reachArea`), a partir da casa em que está o centro, a mesma de onde o
+  servidor cobra, para um token fora do encaixe não mostrar um destino que o
+  servidor recusa. O movimento continua cobrando o deslocamento da
+  criatura, uma vez, sem multiplicar pelas casas que ela ocupa, e o alcance
+  segue só informativo.
 - **Travas em memória, num só processo.** `createTokenLocks` guarda quem
   arrasta cada token e a última posição recebida. Uma trava que expira sem
   movimento, ou cujo dono fecha o último socket na campanha, é *abandonada*: o
@@ -663,8 +756,39 @@ que o `TokenView` do mestre traz `combatantHidden`.
   ancorada sai em cascata com o token e é desenhada na posição dele, inclusive
   a do arrasto ao vivo. A área de referência nunca é gravada: o cliente manda
   `area.preview` pelo socket e o servidor repassa `area.previewing` a quem
-  pode ver, só na cena aberta para a mesa; quem assiste a descarta 1,5 s sem
+  pode ver, só na cena aberta para a mesa (limpar só avisa as conexões que
+  receberam a última); quem assiste a descarta 1,5 s sem
   notícia, ou 5 s depois de solta, sem precisar de trava.
+- **Área pré-seleciona alvos (#196).** `areaTargets`, em
+  `shared/src/area-targets.ts`, usa `tokensInArea` para achar os tokens
+  atingidos, casa token de personagem pelo `characterId` e token de
+  combatente pelo `combatantId`, e devolve os combatentes na ordem recebida
+  (a da iniciativa), sem repetir. Trabalha só sobre a `SceneView` e o
+  encontro já projetados: o que quem ataca não recebe (oculto, sob o fog) não
+  entra nem é contado; aliados entram, o próprio atacante (que o servidor
+  recusa em `parseTargets`) e criaturas derrotadas ficam fora, e personagem a
+  0 PV fica dentro. Acima de 20 alvos valem os 20 primeiros na ordem da
+  iniciativa como padrão, guardando o total visível para o aviso e todos os
+  atingidos (`hitIds`), marcados "na área" na lista para quem ataca trocar
+  à mão; sem grid, a seleção
+  continua manual. Na Mesa, o `AreaTargetProvider` (como o
+  `AttackRangeProvider`) guarda a última geometria da referência desenhada
+  localmente, que some do mapa em 5 s e acompanha a troca do mapa em
+  proporção, como os tokens e as áreas persistentes, e a seleção de alvos por atacante,
+  compartilhada entre painéis. O `TargetPicker` só troca a seleção quando o
+  atacante escolhe o gabarito (a referência recente ou uma área persistente
+  da cena) e clica em "Aplicar área aos alvos"; a área persistente nunca
+  altera os alvos sozinha e a edição manual fica até a próxima aplicação
+  explícita. Aplicar não rola nada: o botão do ataque e as validações do
+  servidor continuam valendo.
+- **Régua** ([spec](history/2026-12-22-ruler.md)): a medida é regra pura em
+  `shared/src/ruler.ts`, a soma dos trechos de um caminho de até 16 pontos,
+  cada um contado como o deslocamento. Segue o transporte da área de
+  referência (`ruler.preview` do cliente, `ruler.previewing` para a mesa),
+  nunca gravada e só na cena aberta. O servidor repassa os pontos a todos,
+  menos a régua do mestre com algum ponto sob o fog, que não chega ao jogador
+  (`isRulerVisible`); limpar só avisa as conexões que receberam o último
+  caminho, na mesma cena, e não quem o fog de agora deixaria ver.
 
 ```mermaid
 sequenceDiagram
@@ -830,6 +954,7 @@ O raciocínio completo, com alternativas descartadas, está em
 | Onboarding pela ação, sem tour de telas nem vídeos | Ensina no lugar onde se usa e com a ação de verdade; não envelhece a cada mudança de tela, como uma gravação envelheceria | [Onboarding](#onboarding) |
 | Inventário do grupo em `group_items` (baú = `character_id` nulo) e `campaigns.coins`, com transferências atômicas por dono da ficha | Uma tabela só serve baú e fichas, o `equipment` em texto livre fica intacto, excluir o personagem devolve os itens ao baú e a #189 reusa itens e moedas; moedas por delta evitam sobrescrita entre membros | [Inventário do grupo](#inventário-do-grupo) |
 | Mapas normalizados no servidor com `sharp` (mozjpeg, 4096 px) | Mapas da mesa caem para ~40 % sem perda visível; o servidor abre o arquivo em vez de confiar no tipo informado | [spike do VTT](history/2026-11-12-vtt-spike.md) |
+| Feed guarda o histórico completo, com paginação por cursor (50 por página, até 100) | Sem medição de uso real que justifique um N ou descarte; o feed é registro do jogo e base do resumo de sessão (#187). A página funda varre desde o evento mais novo (o `OR` do cursor não faz seek), então a decisão é revista quando o medidor mostrar custo real | [Retenção do feed](#retenção-do-feed) |
 
 Decisão nova que mude um desses pontos, ou um dos princípios acima, deve ser
 registrada: atualize este documento no mesmo PR e explique o porquê na

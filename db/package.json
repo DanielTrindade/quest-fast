@@ -24,6 +24,6 @@
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.12",
     "drizzle-kit": "1.0.0-rc.6",
-    "typescript": "~7.0.2"
+    "typescript": "~7.1.2"
   }
 }

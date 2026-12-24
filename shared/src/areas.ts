@@ -4,7 +4,7 @@
  * keep their measures in metres, so recalibrating the grid resizes them;
  * the origin is in map pixels, like a token's centre.
  */
-import { isTokenVisible, tokenCells, type GridSettings, type TokenVisibility } from './battlefield.ts';
+import { isTokenVisible, occupiedCells, tokenCells, type GridSettings, type TokenFootprint, type TokenVisibility } from './battlefield.ts';
 import { isRevealed, type SceneFog } from './fog.ts';
 import type { Role } from './role.ts';
 import type { Size } from './sheet.ts';
@@ -218,6 +218,51 @@ export function areaCells(
     }
   }
   return cells;
+}
+
+function cellKey({ column, row }: AreaCell): string {
+  return `${column},${row}`;
+}
+
+/**
+ * Squares that are both occupied by `token` and taken by `area`: any one is
+ * enough for the area to hit the token, even when only its edge touches a
+ * large creature. Empty without a grid.
+ */
+export function tokenAreaCells(
+  token: TokenFootprint,
+  area: AreaGeometry,
+  grid: GridSettings,
+  map: { width: number; height: number },
+  reach = 0,
+): AreaCell[] {
+  const footprint = occupiedCells(token, grid, map);
+  if (footprint.length === 0) return [];
+  const covered = new Set(areaCells(area, grid, map, reach).map(cellKey));
+  return footprint.filter((cell) => covered.has(cellKey(cell)));
+}
+
+/** Whether `area` takes any square occupied by `token`, even only at its edge. */
+export function tokenInArea(
+  token: TokenFootprint,
+  area: AreaGeometry,
+  grid: GridSettings,
+  map: { width: number; height: number },
+  reach = 0,
+): boolean {
+  return tokensInArea([token], area, grid, map, reach).length > 0;
+}
+
+/** The tokens `area` hits, in the order given: its squares are worked out once for all of them. */
+export function tokensInArea<T extends TokenFootprint>(
+  tokens: readonly T[],
+  area: AreaGeometry,
+  grid: GridSettings,
+  map: { width: number; height: number },
+  reach = 0,
+): T[] {
+  const covered = new Set(areaCells(area, grid, map, reach).map(cellKey));
+  return tokens.filter((token) => occupiedCells(token, grid, map).some((cell) => covered.has(cellKey(cell))));
 }
 
 // --- Input --------------------------------------------------------------------

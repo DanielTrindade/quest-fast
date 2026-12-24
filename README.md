@@ -230,7 +230,7 @@ bucket **privado** do R2.
 
 | Arquivo | Papel |
 | --- | --- |
-| `compose.yaml`, `Caddyfile` | app e proxy; `SITE_ADDRESS` vem do `.env` ao lado |
+| `compose.yaml`, `Caddyfile` | app e proxy; `SITE_ADDRESS` e `REDIRECT_ADDRESSES` vêm do `.env` ao lado |
 | `setup-vm.sh` | Docker, atualizações automáticas, pasta de dados e timer do backup |
 | `ship.sh` | builda a imagem na sua máquina (ou no CI) e a sobe na VM pelo `gcloud` |
 | `install.sh` | roda na VM: swap, backup, `docker compose up` e espera o `/api/health` |
@@ -239,6 +239,22 @@ bucket **privado** do R2.
 | `app.env.example`, `backup.env.example` | segredos; na VM, `chmod 600`, um arquivo para cada |
 
 O token do backup fica fora do `app.env`, então o app nunca o enxerga.
+
+**Com domínio**, aponte registros A para o IP estático da VM, ponha o endereço
+principal em `SITE_ADDRESS` (só o host, sem `https://`) e os demais em
+`REDIRECT_ADDRESSES`, separados por vírgula e espaço (sem o espaço, o Caddy
+recusa a lista): ele tira certificado para todos e redireciona os extras para o principal, com o caminho preservado.
+`DISCORD_REDIRECT_URI` usa o endereço principal e precisa estar cadastrada no
+Discord antes da troca. Com deploy automático, troque também a variável
+`PRODUCTION_URL` do environment `producao` para o endereço principal: no
+antigo, o CI aceitaria o redirecionamento como sucesso mesmo com o app fora do
+ar. A sessão é por domínio: ao trocar, cada pessoa entra de
+novo, sem perder dados.
+
+```sh
+SITE_ADDRESS=seu-dominio
+REDIRECT_ADDRESSES=www.seu-dominio, 34-1-2-3.sslip.io
+```
 
 **Sem domínio**, use o [sslip.io](https://sslip.io): o IP `34.1.2.3` vira
 `34-1-2-3.sslip.io`, nome para o qual o Caddy consegue certificado. Reserve um
@@ -348,7 +364,13 @@ npm run doctor        # React Doctor; o merge exige saúde 100
 npm run verify:app <cookie>  # fluxo real contra o app rodando
 npm run verify:group         # fluxos de grupo e WebSocket contra o app rodando
 npm run simulate:encounter   # uma sessão inteira, visível, com mestre e quatro jogadores
+npm run measure:feed -- <arquivo.db>  # mede eventos, bytes e consultas do feed em cópia somente leitura
 ```
+
+O `measure:feed` roda em modo somente leitura sobre uma **cópia do banco**
+(não aponte para o arquivo vivo) e precisa de um checkout do repositório, pois
+a imagem Docker não copia `scripts/`. Detalhes em
+[`docs/architecture.md`](docs/architecture.md#retenção-do-feed).
 
 Os `verify:` exigem `npm run build && npm run dev` em outro terminal e
 `npm run db:seed` antes; `verify:app` recebe o cookie impresso pelo seed e deve

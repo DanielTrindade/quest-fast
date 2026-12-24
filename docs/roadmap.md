@@ -3,7 +3,7 @@
 O que já existe, o que vem a seguir e o que está em aberto. Atualize este
 arquivo no PR que entrega ou muda o escopo de uma etapa.
 
-Atualizado em 2026-12-14.
+Atualizado em 2026-12-23.
 
 ## Entregue
 
@@ -19,6 +19,11 @@ Atualizado em 2026-12-14.
 - **Qualidade de vida da sessão:** atalhos de dados, repetir rolagem,
   perícias roláveis, feed paginado com acompanhamento ao vivo, navegação por
   seção. ([histórico](history/2026-09-10-session-qol-foundations.md))
+- **Retenção do feed (#198):** decidida sem descarte — o feed guarda o
+  histórico completo, com a paginação por cursor que já existe, até que
+  medições de uso real mostrem os sinais de revisão. O medidor somente leitura
+  é `npm run measure:feed -- <copia-do-banco.db>`; decisão, porquê e sinais em
+  [`architecture.md`](architecture.md#retenção-do-feed).
 - **Ficha oficial (D&D 2024):** identidade, combate, especialização,
   conjuração, inventário, personalidade e estado de sessão editável sem abrir
   o editor. ([histórico](history/2026-09-13-official-character-sheet.md))
@@ -184,6 +189,30 @@ com as decisões do spike. Cinco entregas, cada uma usável na mesa:
    cabia no orçamento do turno (dois ataques seguidos do mesmo goblin) nem na
    saúde dos monstros aberta à mesa pela #111.
 
+**Tamanho de criatura — entregue (2026-12-14).** A criatura ocupa as casas do
+seu tamanho no grid (Minúsculo e Pequeno/Médio 1×1, Grande 2×2, Enorme 3×3,
+Imenso 4×4; o Minúsculo segue desenhado com meia casa), mesmo quando o token
+está fora do encaixe; a distância entre dois
+tokens sai das casas ocupadas mais próximas, com a diagonal valendo uma casa,
+e a área pega o token quando atinge qualquer uma das suas casas, inclusive só
+a borda de um grande. O alcance de um ataque cresce a partir das casas ocupadas;
+o movimento continua cobrando o deslocamento da criatura, sem multiplicar
+pelas casas que ela ocupa, e o alcance segue só informativo.
+A interseção token/área fica pronta em `shared/` para a #196. (#194)
+
+**Área pré-seleciona alvos — entregue (2026-12-14).** Num ataque de
+salvaguarda em área, quem ataca escolhe explicitamente um gabarito (a
+referência recém-desenhada, guardada localmente mesmo depois de sumir do
+mapa, ou uma área persistente da cena) e os combatentes atingidos vêm
+marcados no `TargetPicker`; tirar e pôr alvos à mão fica valendo até nova
+aplicação explícita, e a área persistente nunca muda a seleção sozinha. Usa
+só a cena e o encontro projetados para quem ataca: aliados entram, ocultos e
+sob o fog não, o atacante e criaturas derrotadas ficam fora, personagem a 0
+PV fica dentro, duplicados contam uma vez e o limite de 20 pega os primeiros
+na ordem da iniciativa com aviso do total visível, e quem ataca pode trocá-los
+pelos outros marcados "na área"; sem grid, a seleção é
+manual. O servidor mantém as validações de alvo. (#196)
+
 ## Próximas etapas
 
 Em ordem. Com o mapa entregue (fase 4), o Owlbear saiu da mesa; NPCs, locais
@@ -335,8 +364,8 @@ em quatro PRs empilhados:
 4. **Na tela — entregue.** "Marcar área" ao lado do mapa, para todos: a
    barra com a forma, a medida e o tipo, a lista acessível das áreas da cena
    e o desenho no `MapCanvas`, sob os tokens. A área ancorada acompanha o
-   arrasto ao vivo. Fora desta entrega: pré-selecionar os alvos do ataque
-   com vários alvos pela área.
+   arrasto ao vivo. A pré-seleção dos alvos do ataque com vários alvos pela
+   área entrou depois pela #196.
 
 ### Invocações
 
@@ -482,6 +511,23 @@ limites de nome, nota, quantidade e de 500 itens por campanha são recusados
 em vez de truncados, e toda mudança chega à sala por `inventory.changed`, sem
 conteúdo. A #189 reutiliza os itens e as moedas.
 
+### Régua no mapa
+
+Medir um caminho no mapa no padrão 5e, com curvas, à vista da mesa
+([#193](https://github.com/DanielTrindade/quest-fast/issues/193)). Spec em
+[`history/2026-12-22-ruler.md`](history/2026-12-22-ruler.md), em três PRs:
+
+1. **Regra e servidor — entregue.** A soma dos trechos em `shared/` e o
+   caminho repassado ao vivo pelo socket, sem gravar. A régua do mestre com
+   algum ponto sob o fog não chega ao jogador.
+2. **Componentes — entregue.** O desenho no `MapCanvas` (pressionar e arrastar
+   mede, pressionar de novo faz uma curva), a barra com a medida e a
+   ferramenta "Medir distância".
+3. **Tela — entregue.** "Medir distância" ao lado do mapa, para todos, com a
+   régua dos outros ao vivo. Uma ferramenta na mão por vez: pegar a régua
+   guarda a de área e a de fog, e o contrário também. O `verify:group` mede
+   com mestre e jogador, inclusive sob o fog.
+
 ### Fechamento do MVP
 
 - Validação de formulários e tratamento de erros de ponta a ponta.
@@ -499,21 +545,13 @@ Ordem revista em 2026-12-13 a partir da combinada em 2026-12-09, cada entrega
 com spec própria:
 
 1. Arquivar campanha (#197) — entregue.
-2. Régua (#193): a regra da distância já existe em `shared/src/turn.ts`, falta
-   só a ferramenta, e ela é a base do tamanho de criatura.
-3. O mestre durante a sessão: painel do grupo (#185) e a área pré-selecionar
-   os alvos (#196).
-4. Campo de batalha: ping e desenho (#195) e tamanho de criatura (#194). Antes
-   da #194, reescopar: o token já ocupa as casas do tamanho e o movimento e as
-   áreas ancoradas já o consideram; falta a distância entre as casas mais
-   próximas e a área pegando a borda do token.
+2. Régua (#193) — entregue, veja [Régua no mapa](#régua-no-mapa).
+3. O mestre durante a sessão: painel do grupo (#185).
+4. Campo de batalha: ping e desenho (#195).
 5. Jogadores: notas privadas (#191) e descanso (#190).
 6. O mestre entre sessões: tabelas aleatórias (#188), XP e tesouro (#189) e
    preparação e resumo de sessão (#187).
 7. Mesa de treino (#206), quando começarem a chegar pessoas sem convite.
-
-A retenção do feed (#198) espera volume real, mas precisa estar decidida
-antes de o resumo da #187 depender do feed antigo.
 
 - **Mestre:** painel do grupo (CA, PV, percepção passiva, condições e
   inspiração de todos) (#185); preparação e resumo de sessão (próxima data,
@@ -530,15 +568,14 @@ antes de o resumo da #187 depender do feed antigo.
   nenhuma mesa real. Seria o passo seguinte do onboarding ("Treinar um
   combate" nos primeiros passos). Pede seed por usuário, feed isolado e
   limpeza; sem compromisso de entrega (#206).
-- **Campo de batalha (além da fase 4):** régua de distância no padrão 5e
-  (#193); tamanho de criatura ocupando as casas certas (#194); ping e desenho
-  temporário no mapa (#195); a área pré-selecionar os alvos do ataque com
-  vários alvos (#196). (Gabaritos de área entraram pela #113.)
+- **Campo de batalha (além da fase 4):** ping e desenho temporário no mapa
+  (#195). (Gabaritos de área entraram pela #113, a régua, pela #193, tamanho de
+  criatura, pela #194, e a área pré-selecionar alvos, pela #196.)
 
 ## Questões em aberto
 
-- **Retenção do feed:** histórico completo ou últimos N eventos. Decidir
-  quando houver volume real (#198).
+Nenhuma no momento. A retenção do feed foi decidida (#198): histórico completo
+com paginação por cursor, a rever quando as medições mostrarem custo real.
 
 ## Fora de escopo
 
