@@ -64,7 +64,9 @@ export function areaTargets({
   limit = COMBAT_LIMITS.attackTargets,
 }: AreaTargetsOptions): AreaTargetsResult {
   if (!grid.enabled) return { targetIds: [], total: 0 };
-  const anchor = area.anchorTokenId ? tokens.find((token) => token.id === area.anchorTokenId) : undefined;
+  // Occupancy snaps edge tokens to the last square; off-map centres must not be snapped back in.
+  const sceneTokens = tokens.filter(({ x, y }) => x >= 0 && x <= map.width && y >= 0 && y <= map.height);
+  const anchor = area.anchorTokenId ? sceneTokens.find((token) => token.id === area.anchorTokenId) : undefined;
   if (area.anchorTokenId && !anchor) return { targetIds: [], total: 0 };
   const geometry: AreaGeometry = {
     shape: area.shape,
@@ -75,7 +77,7 @@ export function areaTargets({
     angle: area.angle,
   };
   const reach = anchor ? anchorReach(anchor.size) : 0;
-  const hitTokens = tokens.filter((token) => tokenInArea(token, geometry, grid, map, reach));
+  const hitTokens = sceneTokens.filter((token) => tokenInArea(token, geometry, grid, map, reach));
   const seen = new Set<string>();
   const hits: string[] = [];
   for (const combatant of combatants) {

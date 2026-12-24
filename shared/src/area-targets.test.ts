@@ -116,8 +116,17 @@ test('creature sizes hit by any occupied square, including only the edge of a la
 });
 
 test('the area hits a token on the map edge and takes no one off the map', () => {
-  const tokens = [token('in', 0, 0), token('off', -2, 0)];
-  assert.deepEqual(areaTargets({ area: cube(3, 0, 0), tokens, combatants: [combatant('cb-in'), combatant('cb-off')], grid, map }).targetIds, ['cb-in']);
+  const tokens = [
+    token('top-left', 0, 0, { x: 0, y: 0 }),
+    token('bottom-right', 0, 0, { x: map.width, y: map.height }),
+    token('off-left', -2, 0),
+    token('off-top', 0, -2),
+    token('off-right', 100, 99),
+    token('off-bottom', 99, 100),
+  ];
+  const combatants = tokens.map(({ id }) => combatant(`cb-${id}`));
+  assert.deepEqual(areaTargets({ area: cube(3, 0, 0), tokens, combatants, grid, map }).targetIds, ['cb-top-left']);
+  assert.deepEqual(areaTargets({ area: cube(3, 980, 980), tokens, combatants, grid, map }).targetIds, ['cb-bottom-right']);
 });
 
 test('above the limit the first ones in the given order are chosen and the total is kept', () => {
