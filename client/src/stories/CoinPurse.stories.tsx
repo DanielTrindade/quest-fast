@@ -61,3 +61,21 @@ export const SaldoMudaDuranteAEdicao: Story = {
     await expect(gold).toHaveValue(101);
   },
 };
+
+/** Typing the same amount another way is no edit: the balance keeps following the sheet. */
+export const MesmoValor: Story = {
+  name: 'Mesmo valor com zero à esquerda',
+  args: { incoming: true },
+  play: async ({ canvasElement }) => {
+    const [region] = within(canvasElement).getAllByRole('region', { name: /^Tema / });
+    const purse = within(region!);
+    const gold = purse.getByLabelText('Ouro (PO)');
+    await userEvent.clear(gold);
+    await expect(gold).toHaveValue(null);
+    await userEvent.type(gold, '0122');
+    await expect(purse.queryByRole('button', { name: 'Salvar moedas' })).toBeNull();
+    await userEvent.click(purse.getByRole('button', { name: 'Receber 1 PO do baú' }));
+    await expect(purse.getByText('Ouro salvo: 123')).toBeVisible();
+    await expect(gold).toHaveValue(123);
+  },
+};

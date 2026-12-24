@@ -142,6 +142,33 @@ export const EdicaoRecusada: Story = {
   },
 };
 
+/** Undoing the quantity after a conflict saves only the note: what someone took stays taken. */
+export const EdicaoDesfeitaAposConflito: Story = {
+  name: 'Edição desfeita após conflito',
+  args: { takenMeanwhile: 2 },
+  play: async ({ canvasElement }) => {
+    const [region] = within(canvasElement).getAllByRole('region', { name: /^Tema / });
+    const page = within(region!);
+    const chest = within(page.getByRole('list', { name: 'Itens no baú do grupo' }));
+    await userEvent.click(chest.getAllByRole('button', { name: 'Editar' })[0]!);
+    const form = within(page.getByRole('form', { name: 'Editar Poção de cura' }));
+    const quantity = form.getByLabelText(/Quantidade/);
+    const save = form.getByRole('button', { name: 'Salvar item' });
+    await userEvent.clear(quantity);
+    await userEvent.type(quantity, '5');
+    await userEvent.click(save);
+    await userEvent.click(save);
+    await expect(form.getByText('Agora são 1 (eram 3). Confira e salve de novo.')).toBeVisible();
+    await userEvent.clear(quantity);
+    await userEvent.type(quantity, '3');
+    await userEvent.type(form.getByLabelText(/Nota/), ' escura');
+    await userEvent.click(save);
+    await expect(chest.getByText('Vermelha escura')).toBeVisible();
+    const potion = chest.getByText('Poção de cura').closest('li')!;
+    await expect(within(potion).getByText('×1')).toBeVisible();
+  },
+};
+
 /** Archiving elsewhere closes an editor already open: nothing is left to send. */
 export const ArquivadoDuranteAEdicao: Story = {
   name: 'Arquivado durante a edição',

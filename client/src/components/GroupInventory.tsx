@@ -101,11 +101,12 @@ function ItemForm({
   formLabel: string;
   submitLabel: string;
   pending: boolean;
-  /** `base` is the item the edit started from, which may have changed since; `onSaved` clears a form that adds. */
-  onSubmit: (item: InventoryItemFields, base: InventoryItemFields | undefined, onSaved: () => void) => void;
+  /** `patch` is what an edit changed; `onSaved` clears a form that adds. */
+  onSubmit: (item: InventoryItemFields, patch: InventoryItemPatch, onSaved: () => void) => void;
   onCancel?: () => void;
 }) {
-  const baseRef = useRef(initial);
+  const openedRef = useRef(initial);
+  const seenRef = useRef(initial?.quantity);
   const [fields, setFields] = useState({
     name: initial?.name ?? '',
     quantity: String(initial?.quantity ?? 1),
@@ -122,14 +123,15 @@ function ItemForm({
       setErrors(parsed.errors);
       return;
     }
-    const base = baseRef.current;
-    if (base && initial && editsStaleQuantity(base, initial, parsed.item)) {
-      baseRef.current = { ...base, quantity: initial.quantity };
-      setErrors({ quantity: `Agora são ${initial.quantity} (eram ${base.quantity}). Confira e salve de novo.` });
+    const opened = openedRef.current;
+    const seen = seenRef.current;
+    if (opened && initial && seen !== undefined && editsStaleQuantity(opened, parsed.item, seen, initial.quantity)) {
+      seenRef.current = initial.quantity;
+      setErrors({ quantity: `Agora são ${initial.quantity} (eram ${seen}). Confira e salve de novo.` });
       return;
     }
     setErrors({});
-    onSubmit(parsed.item, base, () => setFields({ name: '', quantity: '1', note: '' }));
+    onSubmit(parsed.item, opened ? itemChanges(opened, parsed.item, seen) : {}, () => setFields({ name: '', quantity: '1', note: '' }));
   };
   return (
     <form
@@ -482,8 +484,7 @@ export function GroupInventory({
             formLabel={`Editar ${item.name}`}
             submitLabel="Salvar item"
             pending={pending}
-            onSubmit={(fields, base) => {
-              const patch = itemChanges(base ?? item, fields);
+            onSubmit={(_fields, patch) => {
               if (Object.keys(patch).length === 0) setEditingId(null);
               else onUpdateItem?.(item.id, patch, () => setEditingId(null));
             }}
@@ -566,7 +567,7 @@ export function GroupInventory({
               formLabel="Adicionar item ao baú"
               submitLabel="Adicionar item"
               pending={pending}
-              onSubmit={(item, _base, onSaved) => onCreateItem(item, onSaved)}
+              onSubmit={(item, _patch, onSaved) => onCreateItem(item, onSaved)}
             />
           )}
         </section>

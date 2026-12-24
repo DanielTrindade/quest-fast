@@ -18,8 +18,14 @@ test('an unchanged item sends nothing', () => {
 });
 
 test('only a quantity edited over one that changed meanwhile has to be checked again', () => {
-  const live = { ...opened, quantity: 4 };
-  assert.equal(editsStaleQuantity(opened, live, { ...opened, quantity: 12 }), true);
-  assert.equal(editsStaleQuantity(opened, live, { ...opened, note: 'De ferro' }), false);
-  assert.equal(editsStaleQuantity(opened, opened, { ...opened, quantity: 12 }), false);
+  const edited = { ...opened, quantity: 12 };
+  assert.equal(editsStaleQuantity(opened, edited, 10, 4), true);
+  assert.equal(editsStaleQuantity(opened, { ...opened, note: 'De ferro' }, 10, 4), false);
+  assert.equal(editsStaleQuantity(opened, edited, 10, 10), false);
+  assert.equal(editsStaleQuantity(opened, edited, 4, 4), false);
+});
+
+test('after a conflict the edit goes over the quantity shown, and undoing it sends no quantity', () => {
+  assert.deepEqual(itemChanges(opened, { ...opened, quantity: 12 }, 4), { quantity: 12, quantityFrom: 4 });
+  assert.deepEqual(itemChanges(opened, { ...opened, note: 'De ferro' }, 4), { note: 'De ferro' });
 });

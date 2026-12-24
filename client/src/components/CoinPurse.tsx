@@ -12,6 +12,10 @@ function toDraft(coins: Coins) {
   return Object.fromEntries(COINS.map((coin) => [coin, String(coins[coin])])) as Record<keyof Coins, string>;
 }
 
+function parseDraft(draft: Record<keyof Coins, string>) {
+  return Object.fromEntries(COINS.map((coin) => [coin, draft[coin].trim() === '' ? Number.NaN : Number(draft[coin])])) as Coins;
+}
+
 /**
  * The five coins of the official sheet. The owner edits a draft and saves it
  * as a delta over the balance the edit started from, so coins that arrive
@@ -26,13 +30,15 @@ export function CoinPurse({ coins, editable = false, pending = false, onSave }: 
   const [editing, setEditing] = useState<{ base: Coins; draft: Record<keyof Coins, string> } | null>(null);
   const base = editing?.base ?? coins;
   const draft = editing?.draft ?? toDraft(coins);
-  const parsed = Object.fromEntries(COINS.map((coin) => [coin, draft[coin].trim() === '' ? Number.NaN : Number(draft[coin])])) as Coins;
+  const parsed = parseDraft(draft);
   const valid = COINS.every((coin) => Number.isInteger(parsed[coin]) && parsed[coin] >= 0 && parsed[coin] <= CHARACTER_LIMITS.coins);
   const dirty = COINS.some((coin) => parsed[coin] !== base[coin]);
-  const moved = dirty && COINS.some((coin) => coins[coin] !== base[coin]);
-  const change = (coin: keyof Coins, value: string) => {
-    const next = { ...draft, [coin]: value };
-    setEditing(COINS.every((each) => next[each] === String(base[each])) ? null : { base, draft: next });
+  const moved = editing !== null && COINS.some((coin) => coins[coin] !== base[coin]);
+  const change = (coin: keyof Coins, value: string) => setEditing({ base, draft: { ...draft, [coin]: value } });
+  // The same amounts ("012" over 12 too) are no edit, so the balance shows again.
+  // Only on leaving the field: while typing, "15" goes through 1.
+  const leave = () => {
+    if (!dirty) setEditing(null);
   };
 
   if (!editable) {
@@ -60,7 +66,7 @@ export function CoinPurse({ coins, editable = false, pending = false, onSave }: 
               <Input className="px-1 text-center" type="number" min={0} max={CHARACTER_LIMITS.coins} inputMode="numeric"
                 aria-label={COIN_LABELS[coin].name} value={draft[coin]} disabled={pending}
                 aria-invalid={!(Number.isInteger(parsed[coin]) && parsed[coin] >= 0) || undefined}
-                onChange={(event) => change(coin, event.target.value)} />
+                onChange={(event) => change(coin, event.target.value)} onBlur={leave} />
             </label>
           </div>
         ))}
