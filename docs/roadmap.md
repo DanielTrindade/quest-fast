@@ -191,7 +191,8 @@ com as decisões do spike. Cinco entregas, cada uma usável na mesa:
 
 **Tamanho de criatura — entregue (2026-12-14).** A criatura ocupa as casas do
 seu tamanho no grid (Minúsculo e Pequeno/Médio 1×1, Grande 2×2, Enorme 3×3,
-Imenso 4×4), mesmo quando o token está fora do encaixe; a distância entre dois
+Imenso 4×4; o Minúsculo segue desenhado com meia casa), mesmo quando o token
+está fora do encaixe; a distância entre dois
 tokens sai das casas ocupadas mais próximas, com a diagonal valendo uma casa,
 e a área pega o token quando atinge qualquer uma das suas casas, inclusive só
 a borda de um grande. O alcance desenhado cresce a partir das casas ocupadas;

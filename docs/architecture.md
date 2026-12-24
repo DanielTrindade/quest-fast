@@ -655,7 +655,8 @@ que o `TokenView` do mestre traz `combatantHidden`.
   grid — Minúsculo e Pequeno/Médio 1×1, Grande 2×2, Enorme 3×3, Imenso 4×4 —
   calculadas pela posição encaixada (`occupiedCells`, em
   `shared/src/battlefield.ts`), mesmo quando está fora do encaixe; sem grid,
-  nenhuma. A distância entre dois tokens sai das casas ocupadas mais próximas,
+  nenhuma. O token Minúsculo ocupa a casa inteira nas regras, mas é desenhado
+  com metade da largura dela (`tokenDiameter`). A distância entre dois tokens sai das casas ocupadas mais próximas,
   com a diagonal valendo uma casa (`squaresBetweenTokens` e
   `metersBetweenTokens`, em `shared/src/turn.ts`); adjacentes ficam a uma casa
   e sobrepostos a zero. `tokenAreaCells` e `tokenInArea`, em

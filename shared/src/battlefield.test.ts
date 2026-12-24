@@ -88,13 +88,13 @@ test('maps are JPEG, PNG or WebP, from 64 px, up to 25 MB and 8192 px, stored at
 
 const GRID: GridSettings = { enabled: true, cellSize: 100, offsetX: 0, offsetY: 0, snap: true, opacity: 0.6 };
 
-test('a token covers the cells of its size, at least one square even for a tiny creature', () => {
+test('a token covers the cells of its size, and a tiny creature is drawn at half of its one square', () => {
   assert.deepEqual(
     (['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'] as const).map(tokenCells),
     [1, 1, 1, 2, 3, 4],
   );
   assert.equal(tokenDiameter('large', 70), 140);
-  assert.equal(tokenDiameter('tiny', 70), 70);
+  assert.equal(tokenDiameter('tiny', 70), 35);
 });
 
 test('the occupied squares follow the size and the grid offset', () => {

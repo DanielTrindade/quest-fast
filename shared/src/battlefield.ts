@@ -158,9 +158,9 @@ export function tokenCells(size: Size): number {
   return SIZE_CELLS[size];
 }
 
-/** Diameter of the token in map pixels. */
+/** Diameter the token is drawn with, in map pixels: a tiny creature takes a whole square, but is drawn at half of it. */
 export function tokenDiameter(size: Size, cellSize: number): number {
-  return tokenCells(size) * cellSize;
+  return (size === 'tiny' ? 0.5 : tokenCells(size)) * cellSize;
 }
 
 /**
