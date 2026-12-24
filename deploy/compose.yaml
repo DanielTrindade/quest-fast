@@ -31,6 +31,8 @@ services:
       - "443:443"
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?defina SITE_ADDRESS no .env}
+      # O Caddyfile não aceita endereço vazio; o .invalid nunca resolve.
+      REDIRECT_ADDRESSES: ${REDIRECT_ADDRESSES:-http://redirect.invalid}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

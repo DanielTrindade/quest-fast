@@ -133,7 +133,7 @@ src/
   auth/           OAuth do Discord e sessão em cookie
   campaigns/      campanhas, convite, membros e bloqueados
   invites/        prévia pública do convite, HTML com metas e cartão PNG
-  characters/     ficha, estado de sessão e rolagens pela ficha
+  characters/     ficha, estado de sessão, rolagens pela ficha e painel do grupo
   statblocks/     bestiário da campanha (só o mestre)
   combat/         encontros, iniciativa, turnos e a projeção por papel
   scenes/         cenas do VTT: mapa, grid, cena aberta e a projeção por papel
@@ -158,6 +158,7 @@ montado em `app.ts`:
 | `/api/invites` | `invites/` (público) |
 | `/invite/:code` | `invites/` (HTML do SPA com metas) |
 | `/api/campaigns/:campaignId/characters` | `characters/` |
+| `/api/campaigns/:campaignId/party` | `characters/` (só o mestre) |
 | `/api/campaigns/:campaignId/assets` | `assets/` |
 | `/api/campaigns/:campaignId/rolls` | `dice/` |
 | `/api/campaigns/:campaignId/feed` | `feed/` |
@@ -313,6 +314,10 @@ digitado de uma vez.
   para o dono, então quem sai de uma campanha deixa de ver as fichas dela.
   Ativar (`POST .../characters/:id/activate`) é só do dono; nem o mestre ativa
   o personagem de outro.
+- Painel do grupo (`GET /api/campaigns/:id/party`): só o mestre lê; jogador
+  recebe 403. Traz os personagens ativos com CA e PV máximo já sob os efeitos
+  do combate em andamento, e percepção passiva, condições, concentração e
+  inspiração. A lista `characters`, que a mesa toda lê, não ganha esses campos.
 - Mundo (`/api/campaigns/:id/world`): só o mestre escreve. O jogador lê as
   entradas públicas e as reveladas a ele; outra entrada responde 404, como se
   não existisse. As notas do mestre e a lista de quem vê saem só para o
@@ -688,8 +693,17 @@ que o `TokenView` do mestre traz `combatantHidden`.
   ancorada sai em cascata com o token e é desenhada na posição dele, inclusive
   a do arrasto ao vivo. A área de referência nunca é gravada: o cliente manda
   `area.preview` pelo socket e o servidor repassa `area.previewing` a quem
-  pode ver, só na cena aberta para a mesa; quem assiste a descarta 1,5 s sem
+  pode ver, só na cena aberta para a mesa (limpar só avisa as conexões que
+  receberam a última); quem assiste a descarta 1,5 s sem
   notícia, ou 5 s depois de solta, sem precisar de trava.
+- **Régua** ([spec](history/2026-12-22-ruler.md)): a medida é regra pura em
+  `shared/src/ruler.ts`, a soma dos trechos de um caminho de até 16 pontos,
+  cada um contado como o deslocamento. Segue o transporte da área de
+  referência (`ruler.preview` do cliente, `ruler.previewing` para a mesa),
+  nunca gravada e só na cena aberta. O servidor repassa os pontos a todos,
+  menos a régua do mestre com algum ponto sob o fog, que não chega ao jogador
+  (`isRulerVisible`); limpar só avisa as conexões que receberam o último
+  caminho, na mesma cena, e não quem o fog de agora deixaria ver.
 
 ```mermaid
 sequenceDiagram

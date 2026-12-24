@@ -261,6 +261,7 @@ export {
   type AreaShape,
   type AreaVisibility,
 } from './areas.ts';
+export { RULER_LIMITS, isRulerVisible, measureRuler, readRulerPoints, type RulerPoint } from './ruler.ts';
 export {
   CHAT_LIMITS,
   chatLength,
@@ -350,6 +351,8 @@ export type {
   CharacterSheet,
   DamageRoll,
   CharacterSummary,
+  PartyMember,
+  PartyResponse,
   MyCharacter,
   MyCharacterListResponse,
   CombatantControlInput,
