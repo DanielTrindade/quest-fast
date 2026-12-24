@@ -407,6 +407,72 @@ disso o socket fecha com 1009), no máximo 40 mensagens por segundo por socket
 repassado. Novos tipos de evento (combate, tokens) entram no mesmo canal, e o
 cliente tem fallback para tipos que ainda não sabe renderizar.
 
+### Retenção do feed
+
+**Decisão (#198):** o feed guarda o histórico completo da campanha, com a
+paginação por cursor que já existe. Não há descarte, arquivo nem limite de N
+eventos. A decisão foi tomada sem medições de volume real; o medidor descrito
+abaixo existe para rever essa decisão quando houver dados de uso.
+
+**Por quê.**
+
+- A Mesa não carrega o histórico inteiro: `GET /api/campaigns/:campaignId/feed`
+  entrega 50 eventos por padrão (`limit` aceita de 1 a 100) e usa o `id` do
+  evento mais antigo da página como cursor `before`.
+- O banco tem o índice `session_events_campaign_created_idx` em
+  `(campaign_id, created_at)`, e a ordenação desempata pelo `rowid` para manter
+  a ordem de inserção no mesmo segundo.
+- O feed é o registro do jogo e base do resumo de sessão (#187); apagar
+  eventos perderia histórico de forma irreversível. O chat já tem retenção
+  própria (as 500 últimas mensagens por campanha) e não passa pelo feed.
+- A escala alvo é uma mesa self-hosted por instância, da ordem de 10 usuários
+  e 3 conectados; sem medição real, escolher um N ou um arquivo seria
+  adivinhar.
+
+**O que a paginação não garante.** O custo não é constante. O cursor em
+`readFeed` (`server/src/events/feed.ts`) é uma condição
+`(created_at < cursor OR (created_at = cursor AND rowid < cursor.rowid))`, que
+não faz seek até o cursor: o SQLite percorre desde o evento mais novo da
+campanha até achar os mais antigos. A primeira página é rápida; a página funda
+cresce com o total de eventos. Em teste sintético com 300 mil linhas (dados
+sintéticos, não medição de uso), o tempo ficou na ordem de 1 ms na primeira
+página e de algumas dezenas de ms (~30 ms) na página funda, crescendo
+linearmente com o total de eventos da campanha; o número depende da máquina.
+Quando o sinal aparecer, a correção barata é trocar o `OR` do cursor por uma
+comparação de row value, `(created_at, rowid) < (?, ?)`, fazendo o SQLite usar
+o índice (`campaign_id=? AND created_at<?`) — na mesma página funda sintética,
+o revisor mediu 0,2–0,4 ms. É só direção, não está implementado. Do lado do
+navegador, páginas antigas carregadas e eventos ao vivo se acumulam na mesma
+lista do cache do feed (`lib/feed-cache.ts` e `SessionFeed.tsx`), sem limite
+explícito; recarregar a Mesa volta à página recente de 50 eventos.
+
+**Sinais para rever a decisão.** A decisão volta à mesa quando as medições ou o
+uso real mostrarem algum destes:
+
+- o tempo da página funda medido pelo script passar a uma espera perceptível ao
+  carregar histórico (ordem de centenas de milissegundos ou mais);
+- o tamanho do banco ou os bytes por campanha fizerem o backup, a cópia ou o
+  disco apertarem, ou o payload dos eventos dominar o arquivo;
+- a Mesa ficar lenta ou consumir memória demais no navegador com a lista de
+  eventos carregados — isso pede limitar a janela renderizada no cliente, sem
+  apagar o histórico do banco;
+- a #187 (resumo de sessão) ou outra feature precisar de retenção diferente.
+
+Se o custo persistente justificar, a direção a avaliar é manter os últimos N
+eventos **com arquivo** para consulta ao passado, não descarte definitivo.
+Qualquer mudança de política passa por medição real antes.
+
+**Medição.** `npm run measure:feed -- <arquivo.db>` abre o arquivo SQLite em
+modo somente leitura e imprime: o tamanho do arquivo, e por campanha (pelo id,
+sem nome) a quantidade de eventos, os bytes de payload (JSON em UTF-8) e o
+tempo mediano da primeira página e de uma página funda (a página mais antiga,
+com os 50 eventos mais antigos), usando o `readFeed` real como mestre; não
+imprime conteúdo de eventos nem dados pessoais. Rode
+numa **cópia do backup** (o backup do README já é uma cópia consistente), não
+no banco vivo. A imagem Docker não copia `scripts/`: rode a partir de um
+checkout do repositório com `npm ci`. A lógica e o teste estão em
+`server/src/feed/retention.ts` e `server/src/feed/retention.test.ts`.
+
 ### Chat da mesa
 
 A conversa escrita da mesa fica fora do jogo: tabela própria
@@ -816,6 +882,7 @@ O raciocínio completo, com alternativas descartadas, está em
 | Onboarding no servidor, com progresso derivado dos dados | O tour não volta em outro aparelho, e os primeiros passos não podem ficar marcados sem a coisa feita (nem desmarcados depois de feita) | [Onboarding](#onboarding) |
 | Onboarding pela ação, sem tour de telas nem vídeos | Ensina no lugar onde se usa e com a ação de verdade; não envelhece a cada mudança de tela, como uma gravação envelheceria | [Onboarding](#onboarding) |
 | Mapas normalizados no servidor com `sharp` (mozjpeg, 4096 px) | Mapas da mesa caem para ~40 % sem perda visível; o servidor abre o arquivo em vez de confiar no tipo informado | [spike do VTT](history/2026-11-12-vtt-spike.md) |
+| Feed guarda o histórico completo, com paginação por cursor (50 por página, até 100) | Sem medição de uso real que justifique um N ou descarte; o feed é registro do jogo e base do resumo de sessão (#187). A página funda varre desde o evento mais novo (o `OR` do cursor não faz seek), então a decisão é revista quando o medidor mostrar custo real | [Retenção do feed](#retenção-do-feed) |
 
 Decisão nova que mude um desses pontos, ou um dos princípios acima, deve ser
 registrada: atualize este documento no mesmo PR e explique o porquê na
