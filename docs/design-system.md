@@ -272,7 +272,7 @@ A pegada de RPG vem do vocabulário da ficha impressa, não de textura nem de fo
 
 Registro: [`history/2026-11-12-vtt-battlefield-phase4.md`](history/2026-11-12-vtt-battlefield-phase4.md), entrega 2. Nenhum token novo. As stories usam o mapa sintético e um retrato desenhado em código (`stories/fixtures/tokens.ts`), nunca a imagem de um jogador.
 
-- **O token no mapa** é um disco com o avatar (enquadrado no rosto, como o `Avatar`) ou as iniciais enquanto a imagem carrega ou se ela falhar, e um aro no tom da origem: `accent` para personagem, `danger` para combatente e `border-strong` para token livre. Embaixo do aro vai um halo escuro (`surface-secret`), o mesmo recurso do grid, para o aro aparecer sobre qualquer mapa. O tamanho segue as casas da criatura (miúdo, pequeno e médio uma casa; grande duas; enorme três; imenso quatro); abaixo de 4 px de raio na tela vira um ponto, e abaixo de 9 px some a inicial.
+- **O token no mapa** é um disco com o avatar (enquadrado no rosto, como o `Avatar`) ou as iniciais enquanto a imagem carrega ou se ela falhar, e um aro no tom da origem: `accent` para personagem, `danger` para combatente e `border-strong` para token livre. Embaixo do aro vai um halo escuro (`surface-secret`), o mesmo recurso do grid, para o aro aparecer sobre qualquer mapa. O tamanho segue as casas da criatura (pequeno e médio uma casa; grande duas; enorme três; imenso quatro; o miúdo ocupa uma casa, mas é desenhado com meia); abaixo de 4 px de raio na tela vira um ponto, e abaixo de 9 px some a inicial.
 - **Escondido** (só o mestre recebe): aro tracejado e o disco esmaecido, a mesma linguagem da superfície secreta. **Selecionado**: anel no tom de foco ao redor. **Movido por outra pessoa**: o nome dela numa etiqueta sob o token.
 - **Arrastar** é o momento marcante da camada: o token sai do chão (sombra `scrim`) e um contorno tracejado no tom de foco mostra a casa onde ele vai encaixar, calculada com a mesma regra do servidor (`snapToCell`). Solto, o token fica na casa até a resposta do servidor (no máximo 4 s). Um toque num token que a pessoa não pode mover só o seleciona e arrasta o mapa. O segundo dedo é sempre do mapa: se o primeiro estava arrastando um token, o arrasto é cancelado (o token volta) e o gesto vira pinça. O toque acerta o token onde ele está desenhado, inclusive no meio do arrasto de outra pessoa ou à espera da resposta do servidor.
 - **Movimento de outra pessoa** chega pelo socket e é desenhado 63 ms no passado (um intervalo de 33 ms mais 30 ms de folga para a rede), interpolando entre as duas amostras em volta desse instante, sem adivinhar à frente. Com movimento reduzido, o token pula para a última posição. Um arrasto em silêncio por 1 s acabou: o token volta ao lugar salvo. A regra fica em `lib/token-motion.ts`, com teste.
@@ -403,6 +403,17 @@ A #113 põe as áreas de magia no `MapCanvas`, a barra no `AreaToolbar` e a list
 - **Seguir um token.** Com "Fica na cena", uma esfera ou um cilindro e um token selecionado que o viewer pode ancorar, aparece "Seguir <token>": a área conta a partir da borda da criatura, como a emanação de 2024.
 - **Acessível.** O resumo do mapa diz as áreas ("2 áreas no mapa: Teia (Cubo de 6 m), …"), a ajuda muda para a ferramenta na mão, e a lista diz forma, medida, quem fez e o token que a área segue. Cada cor tem nome para o leitor de tela.
 - Regras da ferramenta em `lib/area-tool.ts` e o store das prévias em `lib/area-preview.ts` (com teste em `client/test/area-tool.test.ts`), desenho em `lib/area-draw.ts` e a camada em `hooks/useAreaLayer.ts`.
+
+## Régua no mapa (22 de dezembro de 2026)
+
+A [#193](https://github.com/DanielTrindade/quest-fast/issues/193) põe a régua no `MapCanvas`, com a ferramenta no `RulerTool` e a barra no `RulerBar` (stories em `Componentes/MapCanvas`, "Régua: …", e `Componentes/RulerTool`). Nenhum token novo.
+
+- **Pressionar e arrastar mede; pressionar de novo faz uma curva.** O mesmo gesto serve ao mouse e ao toque, e dois dedos continuam movendo o mapa. Os pontos descansam no centro das casas; sem grid, onde o dedo parou.
+- **Some sozinha.** Solta, a régua fica 5 s, na tela de quem mede e na da mesa, e um toque nesse tempo continua o caminho. Nenhuma régua fica esquecida no mapa dos outros.
+- **Por cima dos tokens, tracejada.** Como a área de referência, é tracejada por não ser da cena: a sua em âmbar, a de outra pessoa em azul com o nome. A medida vai numa etiqueta opaca junto da ponta, para não se misturar ao nome de um token; em tela estreita o nome é abreviado, e a distância fica inteira.
+- **Acessível.** A barra no topo do mapa diz "8 casas, 12 m" em texto (`aria-live`), com "Desfazer" e "Limpar". Backspace tira o último ponto e Esc limpa.
+- **Na Mesa.** "Medir distância" fica acima de "Marcar área", ao lado do mapa, para todos. Pegar a régua guarda a ferramenta de área e a de fog, e o contrário também. Numa cena fechada para a mesa, a instrução diz que só o mestre vê. Com o grid em ajuste, a régua continua medindo pelo grid salvo, o mesmo que a mesa usa.
+- Regras em `lib/ruler-tool.ts`, desenho em `lib/ruler-draw.ts` e a camada em `hooks/useRulerLayer.ts`. As prévias de outras pessoas, de área e de régua, dividem o `lib/preview-store.ts`.
 
 ## Modificadores das rolagens (23 de novembro de 2026)
 

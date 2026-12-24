@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SQUARE_METERS,
+  attackArea,
   attackSpend,
   classAttacksPerAction,
   defaultAttackCost,
@@ -28,6 +29,7 @@ import type { GridSettings } from './battlefield.ts';
 
 const CELL = 50;
 const GRID = { cellSize: CELL };
+const MAP = { width: 40 * CELL, height: 40 * CELL };
 const at = (column: number, row: number) => ({ x: (column + 0.5) * CELL, y: (row + 0.5) * CELL });
 
 function spent(result: ReturnType<typeof spendTurn>): TurnBudget {
@@ -75,14 +77,14 @@ test('movement charges the displacement of a large creature, never its four squa
 test('the distance between tokens is between their nearest occupied squares, diagonals included', () => {
   const grid: GridSettings = { enabled: true, cellSize: CELL, offsetX: 0, offsetY: 0, snap: true, opacity: 0.6 };
   const medium = (column: number, row: number) => ({ ...at(column, row), size: 'medium' as const });
-  assert.equal(squaresBetweenTokens(medium(0, 0), medium(3, 2), grid), 3);
-  assert.equal(squaresBetweenTokens(medium(0, 0), medium(3, 3), grid), 3);
-  assert.equal(metersBetweenTokens(medium(0, 0), medium(3, 2), grid), 3 * SQUARE_METERS);
+  assert.equal(squaresBetweenTokens(medium(0, 0), medium(3, 2), grid, MAP), 3);
+  assert.equal(squaresBetweenTokens(medium(0, 0), medium(3, 3), grid, MAP), 3);
+  assert.equal(metersBetweenTokens(medium(0, 0), medium(3, 2), grid, MAP), 3 * SQUARE_METERS);
   // Adjacent is one square; diagonal neighbours count the same as side by side.
-  assert.equal(squaresBetweenTokens(medium(0, 0), medium(1, 0), grid), 1);
-  assert.equal(squaresBetweenTokens(medium(0, 0), medium(1, 1), grid), 1);
+  assert.equal(squaresBetweenTokens(medium(0, 0), medium(1, 0), grid, MAP), 1);
+  assert.equal(squaresBetweenTokens(medium(0, 0), medium(1, 1), grid, MAP), 1);
   // Overlapping tokens are zero squares apart.
-  assert.equal(squaresBetweenTokens(medium(0, 0), medium(0, 0), grid), 0);
+  assert.equal(squaresBetweenTokens(medium(0, 0), medium(0, 0), grid, MAP), 0);
 });
 
 test('larger tokens measure from the whole footprint: edge, diagonal and overlap', () => {
@@ -91,27 +93,27 @@ test('larger tokens measure from the whole footprint: edge, diagonal and overlap
   const huge = { ...at(5, 5), size: 'huge' as const };
   const gargantuan = { x: 4 * CELL, y: 4 * CELL, size: 'gargantuan' as const };
   // Large covers columns 1–2, rows 1–2: the medium right beside its edge is adjacent.
-  assert.equal(squaresBetweenTokens(large, { ...at(3, 2), size: 'medium' }, grid), 1);
-  assert.equal(squaresBetweenTokens(large, { ...at(3, 3), size: 'medium' }, grid), 1);
-  assert.equal(squaresBetweenTokens(large, { ...at(4, 2), size: 'medium' }, grid), 2);
-  assert.equal(squaresBetweenTokens(large, { ...at(1, 1), size: 'medium' }, grid), 0);
+  assert.equal(squaresBetweenTokens(large, { ...at(3, 2), size: 'medium' }, grid, MAP), 1);
+  assert.equal(squaresBetweenTokens(large, { ...at(3, 3), size: 'medium' }, grid, MAP), 1);
+  assert.equal(squaresBetweenTokens(large, { ...at(4, 2), size: 'medium' }, grid, MAP), 2);
+  assert.equal(squaresBetweenTokens(large, { ...at(1, 1), size: 'medium' }, grid, MAP), 0);
   // Huge 3 × 3 (columns 4–6, rows 4–6) and Gargantuan 4 × 4 (columns 2–5, rows 2–5).
-  assert.equal(squaresBetweenTokens(huge, { ...at(7, 5), size: 'medium' }, grid), 1);
-  assert.equal(squaresBetweenTokens(huge, { ...at(8, 5), size: 'medium' }, grid), 2);
-  assert.equal(squaresBetweenTokens(gargantuan, { ...at(6, 2), size: 'medium' }, grid), 1);
-  assert.equal(squaresBetweenTokens(gargantuan, { ...at(6, 6), size: 'medium' }, grid), 1);
+  assert.equal(squaresBetweenTokens(huge, { ...at(7, 5), size: 'medium' }, grid, MAP), 1);
+  assert.equal(squaresBetweenTokens(huge, { ...at(8, 5), size: 'medium' }, grid, MAP), 2);
+  assert.equal(squaresBetweenTokens(gargantuan, { ...at(6, 2), size: 'medium' }, grid, MAP), 1);
+  assert.equal(squaresBetweenTokens(gargantuan, { ...at(6, 6), size: 'medium' }, grid, MAP), 1);
 });
 
 test('distance off the grid fitting still uses the snapped squares, never four of them', () => {
   const grid: GridSettings = { enabled: true, cellSize: CELL, offsetX: 0, offsetY: 0, snap: true, opacity: 0.6 };
   // A medium token on the junction at (2, 2) snaps to the centre of cell (2, 2).
-  assert.equal(squaresBetweenTokens({ x: 2 * CELL, y: 2 * CELL, size: 'medium' }, { ...at(3, 2), size: 'medium' }, grid), 1);
+  assert.equal(squaresBetweenTokens({ x: 2 * CELL, y: 2 * CELL, size: 'medium' }, { ...at(3, 2), size: 'medium' }, grid, MAP), 1);
 });
 
 test('without a grid the distance between tokens is unknown', () => {
   const grid: GridSettings = { enabled: false, cellSize: CELL, offsetX: 0, offsetY: 0, snap: true, opacity: 0.6 };
-  assert.equal(squaresBetweenTokens({ ...at(0, 0), size: 'medium' }, { ...at(2, 0), size: 'medium' }, grid), null);
-  assert.equal(metersBetweenTokens({ ...at(0, 0), size: 'medium' }, { ...at(2, 0), size: 'medium' }, grid), null);
+  assert.equal(squaresBetweenTokens({ ...at(0, 0), size: 'medium' }, { ...at(2, 0), size: 'medium' }, grid, MAP), null);
+  assert.equal(metersBetweenTokens({ ...at(0, 0), size: 'medium' }, { ...at(2, 0), size: 'medium' }, grid, MAP), null);
 });
 
 test('the metres left cover whole squares only', () => {
@@ -145,12 +147,41 @@ test('a tiny creature reaches from one whole square, not half of one', () => {
   assert.deepEqual([area.left, area.top, area.right, area.bottom], [19 * CELL, 19 * CELL, 22 * CELL, 22 * CELL]);
 });
 
-test('the reach of an off-fitting token grows from its snapped squares', () => {
+test('the reach of a medium token on a junction grows from one square', () => {
   const grid: GridSettings = { enabled: true, cellSize: CELL, offsetX: 0, offsetY: 0, snap: true, opacity: 0 };
   const map = { width: 10 * CELL, height: 10 * CELL };
   // Medium token on the junction at (2, 2): snaps to the centre of cell (2, 2).
   const area = reachArea({ x: 2 * CELL, y: 2 * CELL, size: 'medium' }, 0, grid, map);
   assert.deepEqual([area.left, area.top, area.right, area.bottom], [2 * CELL, 2 * CELL, 3 * CELL, 3 * CELL]);
+});
+
+test('an even-sized creature off the fitting is only shown moves its movement pays for', () => {
+  const map = { width: 40 * CELL, height: 40 * CELL };
+  const grid: GridSettings = { enabled: true, cellSize: CELL, offsetX: 0, offsetY: 0, snap: true, opacity: 0 };
+  for (const [size, half] of [['large', 1], ['gargantuan', 2]] as const) {
+    for (const fraction of [0, 0.25, 0.5, 0.75]) {
+      const from = { x: (10 + fraction) * CELL, y: (10 + fraction) * CELL };
+      const area = reachArea({ ...from, size }, SQUARE_METERS, grid, map);
+      // The junctions whose footprint touches each side of the reach.
+      const nearest = { x: area.left + half * CELL, y: area.top + half * CELL };
+      const farthest = { x: area.right - half * CELL, y: area.bottom - half * CELL };
+      assert.equal(movementCost(from, nearest, grid), SQUARE_METERS, `${size} ${fraction} back`);
+      assert.equal(movementCost(from, farthest, grid), SQUARE_METERS, `${size} ${fraction} ahead`);
+    }
+  }
+});
+
+test('an attack reaches from the squares the token occupies, also at the edge of the map', () => {
+  const map = { width: 10 * CELL, height: 10 * CELL };
+  const grid: GridSettings = { enabled: true, cellSize: CELL, offsetX: 0, offsetY: 0, snap: true, opacity: 0 };
+  const box = (token: Parameters<typeof attackArea>[0], on = grid) => {
+    const { left, top, right, bottom } = attackArea(token, SQUARE_METERS, on, map);
+    return [left / CELL, top / CELL, right / CELL, bottom / CELL];
+  };
+  assert.deepEqual(box({ x: 3.5 * CELL, y: 4 * CELL, size: 'large' }), [2, 2, 6, 6]);
+  assert.deepEqual(box({ x: 10 * CELL, y: 2.5 * CELL, size: 'medium' }), [8, 1, 10, 4]);
+  // Without a grid, around the centre.
+  assert.deepEqual(box({ x: 4 * CELL, y: 4 * CELL, size: 'large' }, { ...grid, enabled: false }), [2, 2, 6, 6]);
 });
 
 test('metres are written the Brazilian way', () => {

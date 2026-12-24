@@ -266,6 +266,7 @@ export {
   type AreaShape,
   type AreaVisibility,
 } from './areas.ts';
+export { RULER_LIMITS, isRulerVisible, measureRuler, readRulerPoints, type RulerPoint } from './ruler.ts';
 export {
   areaTargets,
   type AreaTargetArea,
@@ -325,6 +326,7 @@ export {
   SQUARE_METERS,
   TURN_LIMITS,
   TURN_SPENDS,
+  attackArea,
   attackSpend,
   classAttacksPerAction,
   defaultAttackCost,
@@ -366,6 +368,8 @@ export type {
   CharacterSheet,
   DamageRoll,
   CharacterSummary,
+  PartyMember,
+  PartyResponse,
   MyCharacter,
   MyCharacterListResponse,
   CombatantControlInput,

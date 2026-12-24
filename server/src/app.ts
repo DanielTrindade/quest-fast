@@ -8,6 +8,7 @@ import { campaignRoutes } from './campaigns/routes.ts';
 import { assetRoutes } from './assets/routes.ts';
 import { chatRoutes } from './chat/routes.ts';
 import { characterRoutes, myCharacterRoutes } from './characters/routes.ts';
+import { partyRoutes } from './characters/party.ts';
 import { diceRoutes } from './dice/routes.ts';
 import { feedRoutes } from './feed/routes.ts';
 import { statblockRoutes } from './statblocks/routes.ts';
@@ -55,6 +56,7 @@ export function createApp({ serveClient = true, inviteAttempts, chatRate, ...dep
   app.route('/api/invites', inviteRoutes(attempts));
   app.route('/api/campaigns', campaignRoutes(attempts));
   app.route('/api/campaigns/:campaignId/characters', characterRoutes());
+  app.route('/api/campaigns/:campaignId/party', partyRoutes());
   app.route('/api/campaigns/:campaignId/assets', assetRoutes());
   app.route('/api/campaigns/:campaignId/rolls', diceRoutes());
   app.route('/api/campaigns/:campaignId/feed', feedRoutes());

@@ -158,6 +158,18 @@ test('a medium token is hit by an area that takes its square, even out of the fi
   assert.equal(tokenInArea(offFitting, missed, grid, map), false);
 });
 
+test('a token held at the right or bottom edge is hit by an area on the last square', () => {
+  const small = { width: 100, height: 100 };
+  const cube = (x: number, y: number) => area({ shape: 'cube', size: 1.5, x, y, angle: 0 });
+  assert.equal(tokenInArea({ x: 100, y: 25, size: 'medium' }, cube(90, 20), grid, small), true);
+  assert.equal(tokenInArea({ x: 25, y: 100, size: 'medium' }, cube(20, 90), grid, small), true);
+  assert.equal(tokenInArea({ x: 100, y: 25, size: 'medium' }, cube(80, 20), grid, small), false);
+  // Shifted by 6: the square cut by the edge has its centre off the map, so the last one starts at 86.
+  const shifted = { ...grid, offsetX: 6, offsetY: 6 };
+  assert.equal(tokenInArea({ x: 100, y: 31, size: 'medium' }, cube(86, 26), shifted, small), true);
+  assert.equal(tokenInArea({ x: 31, y: 100, size: 'medium' }, cube(26, 86), shifted, small), true);
+});
+
 test('without a grid a token is in no area', () => {
   const off = { ...grid, enabled: false };
   const large = { x: 100, y: 100, size: 'large' as const };

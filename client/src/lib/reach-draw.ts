@@ -1,4 +1,4 @@
-import { formatMeters, movementCost, reachArea, squaresBetween, type GridSettings, type Size, type SquareGrid } from '@quest-fast/shared';
+import { attackArea, formatMeters, movementCost, reachArea, squaresBetween, type GridSettings, type Size, type SquareGrid } from '@quest-fast/shared';
 import type { MapView } from './map-view';
 import { toScreenPoint } from './token-geometry';
 
@@ -48,7 +48,7 @@ export function drawAttackRange(
   const { range, halo } = colours(input.themed);
   const grid = layoutGrid(input);
   const box = (meters: number) => {
-    const area = reachArea(input.token, meters, grid, input.map);
+    const area = attackArea(input.token, meters, grid, input.map);
     const from = toScreenPoint(input.view, { x: area.left, y: area.top });
     const to = toScreenPoint(input.view, { x: area.right, y: area.bottom });
     return { x: from.x + 1, y: from.y + 1, width: to.x - from.x - 2, height: to.y - from.y - 2 };

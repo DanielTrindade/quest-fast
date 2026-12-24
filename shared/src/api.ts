@@ -6,6 +6,7 @@ import type { ArmorTraining, Coins, DeathSaves, HitDie, Size, Spell, SpellSlot }
 import type { AreaColor, AreaGeometry, AreaShape } from './areas.ts';
 import type { GridSettings, TokenKind } from './battlefield.ts';
 import type { SceneFog } from './fog.ts';
+import type { RulerPoint } from './ruler.ts';
 import type { ChatMessageView } from './chat.ts';
 import type { FirstStep, OnboardingState } from './onboarding.ts';
 import type { AttackCost, TurnBudget, TurnSpend } from './turn.ts';
@@ -295,6 +296,26 @@ export type CharacterSummary = {
 };
 
 export type CharacterListResponse = { characters: CharacterSummary[] };
+
+/**
+ * One line of the master's group panel (#185): an active character with the
+ * numbers that count now, under the effects of the running fight.
+ */
+export type PartyMember = Pick<
+  CharacterSheet,
+  'id' | 'name' | 'class' | 'level' | 'ownerId' | 'ownerName' | 'avatarUrl' | 'hpCurrent' | 'hpTemp' | 'conditions' | 'concentrating' | 'heroicInspiration'
+> & {
+  /** The sheet's armor class, before the effects. */
+  acBase: number;
+  /** Under the effects (Shield of Faith). */
+  ac: number;
+  /** Under the effects (Aid). */
+  hpMax: number;
+  passivePerception: number;
+};
+
+/** Only the master reads it. */
+export type PartyResponse = { party: PartyMember[] };
 export type CharacterResponse = { character: CharacterSheet };
 
 /** A sheet in the account gallery, with the campaign it belongs to and whether that campaign is archived. */
@@ -547,6 +568,19 @@ export type SocketMessage =
       done: boolean;
       ts: number;
     }
+  /**
+   * The path someone is measuring with the ruler on the open scene (#193),
+   * never saved, with the reference area's times: `points: null` clears it,
+   * `done` means it was let go. The receiver measures it on the scene's grid.
+   */
+  | {
+      type: 'ruler.previewing';
+      sceneId: string;
+      by: { userId: string; name: string };
+      points: RulerPoint[] | null;
+      done: boolean;
+      ts: number;
+    }
   /** A new message of the table chat, to every member. */
   | { type: 'chat.message'; message: ChatMessageView }
   /** A chat message was removed: its text is never sent again. */
@@ -563,12 +597,13 @@ export type SocketMessage =
 /**
  * What the client may send over the socket: the position of the token it is
  * dragging, only while it holds the lock (`POST …/grab`), and the reference
- * area it is drawing on the scene open for the table (`area: null` clears it,
- * `done` lets it go). Anything else goes through REST.
+ * area or the ruler's path it is drawing on the scene open for the table
+ * (`null` clears it, `done` lets it go). Anything else goes through REST.
  */
 export type ClientSocketMessage =
   | { type: 'token.move'; tokenId: string; x: number; y: number }
-  | { type: 'area.preview'; sceneId: string; area: AreaGeometry | null; done: boolean };
+  | { type: 'area.preview'; sceneId: string; area: AreaGeometry | null; done: boolean }
+  | { type: 'ruler.preview'; sceneId: string; points: RulerPoint[] | null; done: boolean };
 
 // --- Phase 2: combat and bestiary --------------------------------------------
 
