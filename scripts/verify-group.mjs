@@ -4,7 +4,7 @@
 // a ficha nova aparecendo na mesa e o filtro da rolagem secreta são exercitados
 // de verdade, entre clientes, não dentro de uma página só. No fim, a mesa roda
 // o combate do seed ("Emboscada na estrada") de ponta a ponta, no mapa da
-// cena do seed: o arrasto ao vivo, o fog e a vez do combate no token.
+// cena do seed: o arrasto ao vivo, a régua, o fog e a vez do combate no token.
 //
 //   npm run build && npm run db:migrate && npm run db:seed
 //   npm run dev                # em outro terminal (porta 3000)
@@ -468,6 +468,40 @@ try {
   }
   ok('o arrasto do mestre chega ao vivo a Rafael, e o caixote para onde o servidor salvou');
 
+  // 13c2) A régua: a mesa vê o caminho ao vivo, menos o do mestre que entra
+  //       no fog, onde está o lobo; e o token embaixo não sai do lugar.
+  const measure = (page) => page.getByRole('button', { name: 'Medir distância' }).click();
+  const rulersSince = (user, from) => user.frames.slice(from).filter((frame) => frame.type === 'ruler.previewing');
+  await measure(master.page);
+  let mark = rafael.frames.length;
+  await dragOnMap(master.page, scene, target, crate);
+  const measured = await master.page.getByRole('group', { name: 'Régua' }).getByText('3 casas, 4,5 m').waitFor({ timeout: 5000 }).then(() => true, () => false);
+  if (!measured) throw new Error('a régua do mestre não mediu 3 casas, 4,5 m');
+  await until(() => rulersSince(rafael, mark), (frames) => frames.some((frame) => frame.done && frame.points?.length === 2), 'Rafael não recebeu a régua do mestre');
+  const still = db.prepare('SELECT x, y FROM tokens WHERE id = ?').get(crate.id);
+  if (still.x !== saved.x || still.y !== saved.y) throw new Error('medir moveu o caixote');
+  await master.page.getByRole('button', { name: 'Limpar', exact: true }).click();
+  await until(() => rulersSince(rafael, mark), (frames) => frames.at(-1)?.points === null, 'Rafael não foi avisado da régua limpa');
+
+  const wolf = db.prepare(`
+    SELECT tokens.x, tokens.y FROM tokens LEFT JOIN statblocks ON statblocks.id = tokens.statblock_id
+    LEFT JOIN combatants ON combatants.id = tokens.combatant_id
+    WHERE tokens.scene_id = ? AND COALESCE(statblocks.name, combatants.name, tokens.label) LIKE 'Lobo%'`).get(scene.id);
+  if (!wolf) throw new Error('o seed não pôs o lobo no mapa');
+  mark = rafael.frames.length;
+  await dragOnMap(master.page, scene, wolf, { x: wolf.x + cell, y: wolf.y });
+  await master.page.getByRole('group', { name: 'Régua' }).waitFor({ timeout: 5000 });
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  if (rulersSince(rafael, mark).length > 0) throw new Error('Rafael recebeu a régua que o mestre mediu sob o fog');
+  await master.page.getByRole('button', { name: 'Voltar a mover o mapa' }).click();
+
+  await measure(rafael.page);
+  mark = master.frames.length;
+  await dragOnMap(rafael.page, scene, target, crate);
+  await until(() => rulersSince(master, mark), (frames) => frames.some((frame) => frame.done && frame.by.name.startsWith('Rafael')), 'o mestre não recebeu a régua de Rafael');
+  await rafael.page.getByRole('button', { name: 'Voltar a mover o mapa' }).click();
+  ok('a régua chega ao vivo à mesa, e a do mestre sob o fog não chega ao jogador');
+
   // 13d) O mestre revela o mapa todo: o lobo chega aos jogadores pelo socket.
   await master.page.getByRole('button', { name: 'Fog of war' }).click();
   const fogPanel = master.page.locator('section[aria-label="Fog of war"]').first();
@@ -606,6 +640,8 @@ try {
 
   // 19) O mestre aplica o dano: os jogadores acompanham a saúde do goblin
   //     (os PV de um monstro são da mesa desde a #111), nunca a CA.
+  const goblinHp = () => db.prepare("SELECT hp_current AS current, hp_max AS max FROM combatants WHERE encounter_id = ? AND name = 'Goblin 2'").get(encounter.id);
+  const hpBefore = goblinHp();
   await master.page.getByRole('button', { name: 'Aplicar o dano em Goblin 2' }).click();
   await master.page.getByRole('button', { name: 'Aplicar o dano em Goblin 2' }).waitFor({ state: 'detached', timeout: 10000 });
   // The card whose name is exactly this one: other cards mention it in their target lists.
@@ -614,17 +650,22 @@ try {
       (wanted) => [...document.querySelectorAll('[aria-label="Ordem de iniciativa"] > li')].find((row) => row.querySelector('p')?.textContent === wanted)?.innerText ?? '',
       name,
     );
+  const cardHp = (page, name) =>
+    page.evaluate((wanted) => {
+      const row = [...document.querySelectorAll('[aria-label="Ordem de iniciativa"] > li')].find((li) => li.querySelector('p')?.textContent === wanted);
+      const term = [...(row?.querySelectorAll('dt') ?? [])].find((dt) => dt.textContent === 'PV');
+      return term?.nextElementSibling?.textContent ?? null;
+    }, name);
+  const hpAfter = goblinHp();
+  if (hpAfter.current >= hpBefore.current) throw new Error(`o dano aplicado não baixou os PV do goblin (${hpBefore.current} → ${hpAfter.current})`);
   for (const [who, page] of [['Rafael', rafael.page], ['Ana', ana.page]]) {
-    await page.waitForFunction(
-      () => {
-        const row = [...document.querySelectorAll('[aria-label="Ordem de iniciativa"] > li')].find((li) => li.querySelector('p')?.textContent === 'Goblin 2');
-        return row && /Ferido|Muito ferido|Derrotado/.test(row.innerText);
-      },
-      null,
-      { timeout: 10000 },
-    ).catch(() => {
-      throw new Error(`${who} não viu a faixa de saúde do goblin mudar`);
-    });
+    // The queue shows the numbers, not the health band, to whoever receives them.
+    await until(
+      () => cardHp(page, 'Goblin 2'),
+      (shown) => shown === `${hpAfter.current}/${hpAfter.max}`,
+      `${who} não viu os PV do goblin caírem de ${hpBefore.current} para ${hpAfter.current}`,
+    );
+    if (hpAfter.current === 0 && !/Derrotado/.test(await cardText(page, 'Goblin 2'))) throw new Error(`${who} não vê o goblin derrotado`);
     if (/15/.test(await cardText(page, 'Goblin 2'))) throw new Error(`${who} vê a CA do goblin`);
   }
   ok('o dano aplicado pelo mestre chega aos jogadores, sem a CA do goblin');

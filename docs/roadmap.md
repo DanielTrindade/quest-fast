@@ -3,7 +3,7 @@
 O que já existe, o que vem a seguir e o que está em aberto. Atualize este
 arquivo no PR que entrega ou muda o escopo de uma etapa.
 
-Atualizado em 2026-12-14.
+Atualizado em 2026-12-23.
 
 ## Entregue
 
@@ -469,6 +469,23 @@ Entrega em três PRs empilhados:
    o servidor recusa e a mensagem "Esta mesa está arquivada." aparece onde o
    erro já aparecia.
 
+### Régua no mapa
+
+Medir um caminho no mapa no padrão 5e, com curvas, à vista da mesa
+([#193](https://github.com/DanielTrindade/quest-fast/issues/193)). Spec em
+[`history/2026-12-22-ruler.md`](history/2026-12-22-ruler.md), em três PRs:
+
+1. **Regra e servidor — entregue.** A soma dos trechos em `shared/` e o
+   caminho repassado ao vivo pelo socket, sem gravar. A régua do mestre com
+   algum ponto sob o fog não chega ao jogador.
+2. **Componentes — entregue.** O desenho no `MapCanvas` (pressionar e arrastar
+   mede, pressionar de novo faz uma curva), a barra com a medida e a
+   ferramenta "Medir distância".
+3. **Tela — entregue.** "Medir distância" ao lado do mapa, para todos, com a
+   régua dos outros ao vivo. Uma ferramenta na mão por vez: pegar a régua
+   guarda a de área e a de fog, e o contrário também. O `verify:group` mede
+   com mestre e jogador, inclusive sob o fog.
+
 ### Fechamento do MVP
 
 - Validação de formulários e tratamento de erros de ponta a ponta.
@@ -486,8 +503,7 @@ Ordem revista em 2026-12-13 a partir da combinada em 2026-12-09, cada entrega
 com spec própria:
 
 1. Arquivar campanha (#197) — entregue.
-2. Régua (#193): a regra da distância já existe em `shared/src/turn.ts`, falta
-   só a ferramenta, e ela é a base do tamanho de criatura.
+2. Régua (#193) — entregue, veja [Régua no mapa](#régua-no-mapa).
 3. O mestre durante a sessão: painel do grupo (#185) e a área pré-selecionar
    os alvos (#196).
 4. Campo de batalha: ping e desenho (#195).
@@ -515,10 +531,10 @@ antes de o resumo da #187 depender do feed antigo.
   nenhuma mesa real. Seria o passo seguinte do onboarding ("Treinar um
   combate" nos primeiros passos). Pede seed por usuário, feed isolado e
   limpeza; sem compromisso de entrega (#206).
-- **Campo de batalha (além da fase 4):** régua de distância no padrão 5e
-  (#193); ping e desenho temporário no mapa (#195); a área pré-selecionar os
-  alvos do ataque com vários alvos (#196). (Gabaritos de área entraram pela
-  #113 e tamanho de criatura pela #194.)
+- **Campo de batalha (além da fase 4):** ping e desenho temporário no mapa
+  (#195); a área pré-selecionar os alvos do ataque com vários alvos (#196).
+  (Gabaritos de área entraram pela #113, a régua, pela #193, e tamanho de
+  criatura, pela #194.)
 
 ## Questões em aberto
 
