@@ -255,6 +255,7 @@ export {
   snapAreaOrigin,
   tokenAreaCells,
   tokenInArea,
+  tokensInArea,
   validateAreaGeometry,
   validateAreaInput,
   validateAreaPatch,
@@ -267,6 +268,15 @@ export {
   type AreaVisibility,
 } from './areas.ts';
 export { RULER_LIMITS, isRulerVisible, measureRuler, readRulerPoints, type RulerPoint } from './ruler.ts';
+export {
+  areaTargets,
+  type AreaTargetArea,
+  type AreaTargetAttacker,
+  type AreaTargetCombatant,
+  type AreaTargetToken,
+  type AreaTargetsOptions,
+  type AreaTargetsResult,
+} from './area-targets.ts';
 export {
   CHAT_LIMITS,
   chatLength,

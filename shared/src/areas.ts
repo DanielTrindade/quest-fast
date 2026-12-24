@@ -250,7 +250,19 @@ export function tokenInArea(
   map: { width: number; height: number },
   reach = 0,
 ): boolean {
-  return tokenAreaCells(token, area, grid, map, reach).length > 0;
+  return tokensInArea([token], area, grid, map, reach).length > 0;
+}
+
+/** The tokens `area` hits, in the order given: its squares are worked out once for all of them. */
+export function tokensInArea<T extends TokenFootprint>(
+  tokens: readonly T[],
+  area: AreaGeometry,
+  grid: GridSettings,
+  map: { width: number; height: number },
+  reach = 0,
+): T[] {
+  const covered = new Set(areaCells(area, grid, map, reach).map(cellKey));
+  return tokens.filter((token) => occupiedCells(token, grid, map).some((cell) => covered.has(cellKey(cell))));
 }
 
 // --- Input --------------------------------------------------------------------

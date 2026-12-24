@@ -73,6 +73,9 @@ parameter properties. Os imports levam a extensão `.ts`.
   ordem de iniciativa, avanço e recuo de turno, faixa de saúde, CD de
   concentração, teste contra a morte, numeração de cópias e limites do
   statblock.
+- `areas.ts`, `area-targets.ts`: formas de área em casas, casas atingidas,
+  visibilidade por papel/fog e a pré-seleção de alvos de um ataque em área
+  (#113, #196).
 - `effects.ts`: efeitos temporários do combate (Escudo da Fé, Auxílio,
   Lentidão): tipos de dano reconhecidos no texto do ataque, durações, queda
   pela concentração e os valores efetivos de CA, deslocamento, PV máximo e
@@ -715,6 +718,28 @@ que o `TokenView` do mestre traz `combatantHidden`.
   pode ver, só na cena aberta para a mesa (limpar só avisa as conexões que
   receberam a última); quem assiste a descarta 1,5 s sem
   notícia, ou 5 s depois de solta, sem precisar de trava.
+- **Área pré-seleciona alvos (#196).** `areaTargets`, em
+  `shared/src/area-targets.ts`, usa `tokensInArea` para achar os tokens
+  atingidos, casa token de personagem pelo `characterId` e token de
+  combatente pelo `combatantId`, e devolve os combatentes na ordem recebida
+  (a da iniciativa), sem repetir. Trabalha só sobre a `SceneView` e o
+  encontro já projetados: o que quem ataca não recebe (oculto, sob o fog) não
+  entra nem é contado; aliados entram, o próprio atacante (que o servidor
+  recusa em `parseTargets`) e criaturas derrotadas ficam fora, e personagem a
+  0 PV fica dentro. Acima de 20 alvos valem os 20 primeiros na ordem da
+  iniciativa como padrão, guardando o total visível para o aviso e todos os
+  atingidos (`hitIds`), marcados "na área" na lista para quem ataca trocar
+  à mão; sem grid, a seleção
+  continua manual. Na Mesa, o `AreaTargetProvider` (como o
+  `AttackRangeProvider`) guarda a última geometria da referência desenhada
+  localmente, que some do mapa em 5 s e acompanha a troca do mapa em
+  proporção, como os tokens e as áreas persistentes, e a seleção de alvos por atacante,
+  compartilhada entre painéis. O `TargetPicker` só troca a seleção quando o
+  atacante escolhe o gabarito (a referência recente ou uma área persistente
+  da cena) e clica em "Aplicar área aos alvos"; a área persistente nunca
+  altera os alvos sozinha e a edição manual fica até a próxima aplicação
+  explícita. Aplicar não rola nada: o botão do ataque e as validações do
+  servidor continuam valendo.
 - **Régua** ([spec](history/2026-12-22-ruler.md)): a medida é regra pura em
   `shared/src/ruler.ts`, a soma dos trechos de um caminho de até 16 pontos,
   cada um contado como o deslocamento. Segue o transporte da área de
