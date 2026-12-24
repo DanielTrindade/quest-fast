@@ -5,8 +5,7 @@
  */
 import type { ActiveCondition } from './combat.ts';
 import { speedUnderEffects, type CombatEffect } from './effects.ts';
-import { tokenCells, type GridSettings } from './battlefield.ts';
-import type { Size } from './sheet.ts';
+import { occupiedCells, tokenCells, type GridSettings, type MapSize, type TokenFootprint } from './battlefield.ts';
 
 /** One square of the grid, in metres, diagonals included (2024 rule). */
 export const SQUARE_METERS = 1.5;
@@ -55,31 +54,77 @@ export function movementCost(from: Point, to: Point, grid: SquareGrid): number {
   return squaresBetween(from, to, grid) * SQUARE_METERS;
 }
 
+/**
+ * Squares between two tokens: the closest pair of their occupied squares,
+ * with the same diagonal rule as `squaresBetween`. Overlapping tokens are 0
+ * apart and adjacent ones 1. Null without a grid.
+ */
+export function squaresBetweenTokens(from: TokenFootprint, to: TokenFootprint, grid: GridSettings, map: MapSize): number | null {
+  const first = occupiedCells(from, grid, map);
+  const second = occupiedCells(to, grid, map);
+  if (first.length === 0 || second.length === 0) return null;
+  let closest = Number.POSITIVE_INFINITY;
+  for (const a of first) {
+    for (const b of second) {
+      const squares = Math.max(Math.abs(a.column - b.column), Math.abs(a.row - b.row));
+      if (squares < closest) closest = squares;
+      if (closest === 0) return 0;
+    }
+  }
+  return closest;
+}
+
+/** Metres between two tokens by their nearest occupied squares; null without a grid. */
+export function metersBetweenTokens(from: TokenFootprint, to: TokenFootprint, grid: GridSettings, map: MapSize): number | null {
+  const squares = squaresBetweenTokens(from, to, grid, map);
+  return squares === null ? null : squares * SQUARE_METERS;
+}
+
 /** Whole squares `meters` of movement still cover. */
 export function squaresFor(meters: number): number {
   return Math.max(0, Math.floor(meters / SQUARE_METERS + EPSILON));
 }
 
-/**
- * Every square the token can reach with `meters` left, in any direction and
- * diagonals included: its own footprint grown by that many squares on each
- * side, cut at the map's edge. In map pixels.
- */
-export function reachArea(
-  token: Point & { size: Size },
-  meters: number,
-  grid: Pick<GridSettings, 'cellSize'>,
-  map: { width: number; height: number },
-): { left: number; top: number; right: number; bottom: number; squares: number } {
-  const squares = squaresFor(meters);
-  const half = (tokenCells(token.size) / 2 + squares) * grid.cellSize;
+/** A block of squares in map pixels, cut at the map's edge. */
+export type ReachBox = { left: number; top: number; right: number; bottom: number; squares: number };
+
+/** The block of `cells` × `cells` squares from (`column`, `row`), grown by `squares` on each side. */
+function grownBlock(column: number, row: number, cells: number, squares: number, grid: SquareGrid, map: MapSize): ReachBox {
+  const { cellSize, offsetX = 0, offsetY = 0 } = grid;
   return {
-    left: Math.max(0, token.x - half),
-    top: Math.max(0, token.y - half),
-    right: Math.min(map.width, token.x + half),
-    bottom: Math.min(map.height, token.y + half),
+    left: Math.max(0, offsetX + (column - squares) * cellSize),
+    top: Math.max(0, offsetY + (row - squares) * cellSize),
+    right: Math.min(map.width, offsetX + (column + cells + squares) * cellSize),
+    bottom: Math.min(map.height, offsetY + (row + cells + squares) * cellSize),
     squares,
   };
+}
+
+/**
+ * Every square the token can move to with `meters` left, diagonals included.
+ * It grows from the square `movementCost` counts from, the one its centre
+ * lies in, so a token off the grid's fitting is never shown a move the
+ * server refuses.
+ */
+export function reachArea(token: TokenFootprint, meters: number, grid: SquareGrid, map: MapSize): ReachBox {
+  const { cellSize, offsetX = 0, offsetY = 0 } = grid;
+  const cells = tokenCells(token.size);
+  const before = Math.floor(cells / 2);
+  const column = squareOf(token.x, offsetX, cellSize) - before;
+  const row = squareOf(token.y, offsetY, cellSize) - before;
+  return grownBlock(column, row, cells, squaresFor(meters), grid, map);
+}
+
+/**
+ * Every square an attack of `meters` reaches, diagonals included, from the
+ * squares the token occupies. Without a grid it is measured around its centre.
+ */
+export function attackArea(token: TokenFootprint, meters: number, grid: GridSettings, map: MapSize): ReachBox {
+  const cells = tokenCells(token.size);
+  const [first] = occupiedCells(token, grid, map);
+  if (first) return grownBlock(first.column, first.row, cells, squaresFor(meters), grid, map);
+  const centred = { cellSize: grid.cellSize, offsetX: token.x, offsetY: token.y };
+  return grownBlock(-cells / 2, -cells / 2, cells, squaresFor(meters), centred, map);
 }
 
 /** Metres written the Brazilian way: "4,5 m", "9 m". */

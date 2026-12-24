@@ -189,6 +189,17 @@ com as decisões do spike. Cinco entregas, cada uma usável na mesa:
    cabia no orçamento do turno (dois ataques seguidos do mesmo goblin) nem na
    saúde dos monstros aberta à mesa pela #111.
 
+**Tamanho de criatura — entregue (2026-12-14).** A criatura ocupa as casas do
+seu tamanho no grid (Minúsculo e Pequeno/Médio 1×1, Grande 2×2, Enorme 3×3,
+Imenso 4×4; o Minúsculo segue desenhado com meia casa), mesmo quando o token
+está fora do encaixe; a distância entre dois
+tokens sai das casas ocupadas mais próximas, com a diagonal valendo uma casa,
+e a área pega o token quando atinge qualquer uma das suas casas, inclusive só
+a borda de um grande. O alcance de um ataque cresce a partir das casas ocupadas;
+o movimento continua cobrando o deslocamento da criatura, sem multiplicar
+pelas casas que ela ocupa, e o alcance segue só informativo.
+A interseção token/área fica pronta em `shared/` para a #196. (#194)
+
 ## Próximas etapas
 
 Em ordem. Com o mapa entregue (fase 4), o Owlbear saiu da mesa; NPCs, locais
@@ -501,10 +512,7 @@ com spec própria:
 2. Régua (#193) — entregue, veja [Régua no mapa](#régua-no-mapa).
 3. O mestre durante a sessão: painel do grupo (#185) e a área pré-selecionar
    os alvos (#196).
-4. Campo de batalha: ping e desenho (#195) e tamanho de criatura (#194). Antes
-   da #194, reescopar: o token já ocupa as casas do tamanho e o movimento e as
-   áreas ancoradas já o consideram; falta a distância entre as casas mais
-   próximas e a área pegando a borda do token.
+4. Campo de batalha: ping e desenho (#195).
 5. Jogadores: notas privadas (#191), descanso (#190) e inventário do grupo
    (#192).
 6. O mestre entre sessões: tabelas aleatórias (#188), XP e tesouro (#189,
@@ -526,9 +534,10 @@ com spec própria:
   nenhuma mesa real. Seria o passo seguinte do onboarding ("Treinar um
   combate" nos primeiros passos). Pede seed por usuário, feed isolado e
   limpeza; sem compromisso de entrega (#206).
-- **Campo de batalha (além da fase 4):** tamanho de criatura ocupando as casas certas (#194); ping e desenho
-  temporário no mapa (#195); a área pré-selecionar os alvos do ataque com
-  vários alvos (#196). (Gabaritos de área entraram pela #113, e a régua, pela #193.)
+- **Campo de batalha (além da fase 4):** ping e desenho temporário no mapa
+  (#195); a área pré-selecionar os alvos do ataque com vários alvos (#196).
+  (Gabaritos de área entraram pela #113, a régua, pela #193, e tamanho de
+  criatura, pela #194.)
 
 ## Questões em aberto
 
