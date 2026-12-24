@@ -48,9 +48,9 @@ test('an item needs a name, and quantity and note respect their limits', () => {
 });
 
 test('an item patch touches only the fields sent', () => {
-  const parsed = parseInventoryItemPatch({ quantity: 5 });
-  assert.ok('patch' in parsed);
-  assert.deepEqual(parsed.patch, { quantity: 5 });
+  assert.deepEqual(parseInventoryItemPatch({ quantity: 5, quantityFrom: 3 }), { patch: { quantity: 5 }, quantityFrom: 3 });
+  assert.deepEqual(parseInventoryItemPatch({ note: 'Azul' }), { patch: { note: 'Azul' } });
+  assert.ok('errors' in parseInventoryItemPatch({ quantity: 5 }));
   assert.deepEqual(parseInventoryItemPatch({}), { patch: {} });
   assert.ok('errors' in parseInventoryItemPatch({ name: '' }));
   assert.ok('errors' in parseInventoryItemPatch({ note: 'n'.repeat(INVENTORY_LIMITS.note + 1) }));

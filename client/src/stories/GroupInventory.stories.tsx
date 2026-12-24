@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { applyCoinDelta, type Coins, type InventoryItemView } from '@quest-fast/shared';
+import { Button } from '../components/Button';
 import { GroupInventory } from '../components/GroupInventory';
 import { CURRENT_USER_ID, chestCoins, inventoryCharacters, inventoryItems } from './fixtures/inventory';
 
@@ -11,25 +12,51 @@ type ExampleProps = Omit<
 > & {
   initialCoins?: Coins;
   initialItems?: InventoryItemView[];
+  /** The first edit finds the item already taken from, as the server answers it. */
+  takenMeanwhile?: number;
+  /** Shows a button that archives the campaign, as the master would elsewhere. */
+  archivable?: boolean;
 };
 
-function Example({ initialCoins = chestCoins, initialItems = inventoryItems, ...props }: ExampleProps) {
+function Example({ initialCoins = chestCoins, initialItems = inventoryItems, takenMeanwhile = 0, archivable = false, archived = false, ...props }: ExampleProps) {
   const [coins, setCoins] = useState(initialCoins);
   const [items, setItems] = useState(initialItems);
+  const [taken, setTaken] = useState(takenMeanwhile === 0);
+  const [error, setError] = useState<string | null>(null);
+  const [closed, setClosed] = useState(archived);
   return (
     <div style={{ maxWidth: 1180 }}>
       <GroupInventory
         {...props}
+        archived={closed}
+        error={error}
         coins={coins}
         items={items}
-        onCreateItem={(item) => setItems((current) => [...current, { id: `new-${current.length + 1}`, characterId: null, ...item }])}
-        onUpdateItem={(itemId, patch) => setItems((current) => current.map((item) => (item.id === itemId ? { ...item, ...patch } : item)))}
+        onCreateItem={(item, onSaved) => {
+          setItems((current) => [...current, { id: `new-${current.length + 1}`, characterId: null, ...item }]);
+          onSaved();
+        }}
+        onUpdateItem={(itemId, patch, onSaved) => {
+          if (!taken) {
+            setTaken(true);
+            setError('A quantidade do item mudou enquanto você editava. Confira e tente de novo.');
+            setItems((current) => current.map((item) => (item.id === itemId ? { ...item, quantity: item.quantity - takenMeanwhile } : item)));
+            return;
+          }
+          setError(null);
+          setItems((current) => current.map((item) => (item.id === itemId ? { ...item, ...patch } : item)));
+          onSaved();
+        }}
         onDeleteItem={(itemId) => setItems((current) => current.filter((item) => item.id !== itemId))}
-        onAdjustCoins={(delta) => setCoins((current) => {
-          const applied = applyCoinDelta(current, delta);
-          return 'coins' in applied ? applied.coins : current;
-        })}
+        onAdjustCoins={(delta, onSaved) => {
+          setCoins((current) => {
+            const applied = applyCoinDelta(current, delta);
+            return 'coins' in applied ? applied.coins : current;
+          });
+          onSaved();
+        }}
       />
+      {archivable && <Button variant="secondary" onClick={() => setClosed(true)}>Arquivar a mesa</Button>}
     </div>
   );
 }
@@ -86,6 +113,48 @@ export const Arquivado: Story = {
       await expect(page.queryByRole('form', { name: 'Adicionar item ao baú' })).toBeNull();
       await expect(page.queryByRole('button', { name: 'Editar' })).toBeNull();
     }
+  },
+};
+
+/** A refused edit keeps the draft and asks to check the quantity before it goes again. */
+export const EdicaoRecusada: Story = {
+  name: 'Edição recusada',
+  args: { takenMeanwhile: 2 },
+  play: async ({ canvasElement }) => {
+    const [region] = within(canvasElement).getAllByRole('region', { name: /^Tema / });
+    const page = within(region!);
+    const chest = within(page.getByRole('list', { name: 'Itens no baú do grupo' }));
+    await userEvent.click(chest.getAllByRole('button', { name: 'Editar' })[0]!);
+    const form = within(page.getByRole('form', { name: 'Editar Poção de cura' }));
+    const quantity = form.getByLabelText(/Quantidade/);
+    await userEvent.clear(quantity);
+    await userEvent.type(quantity, '5');
+    const save = form.getByRole('button', { name: 'Salvar item' });
+    await userEvent.click(save);
+    await expect(page.getByRole('alert')).toHaveTextContent('A quantidade do item mudou');
+    await expect(quantity).toHaveValue(5);
+    await userEvent.click(save);
+    await expect(form.getByText('Agora são 1 (eram 3). Confira e salve de novo.')).toBeVisible();
+    await expect(quantity).toHaveValue(5);
+    await userEvent.click(save);
+    await expect(page.queryByRole('form', { name: 'Editar Poção de cura' })).toBeNull();
+    await expect(chest.getByText('×5')).toBeVisible();
+  },
+};
+
+/** Archiving elsewhere closes an editor already open: nothing is left to send. */
+export const ArquivadoDuranteAEdicao: Story = {
+  name: 'Arquivado durante a edição',
+  args: { archivable: true },
+  play: async ({ canvasElement }) => {
+    const [region] = within(canvasElement).getAllByRole('region', { name: /^Tema / });
+    const page = within(region!);
+    const chest = within(page.getByRole('list', { name: 'Itens no baú do grupo' }));
+    await userEvent.click(chest.getAllByRole('button', { name: 'Editar' })[0]!);
+    await expect(page.getByRole('button', { name: 'Salvar item' })).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: 'Arquivar a mesa' }));
+    await expect(page.queryByRole('button', { name: 'Salvar item' })).toBeNull();
+    await expect(chest.getByText('Poção de cura')).toBeVisible();
   },
 };
 

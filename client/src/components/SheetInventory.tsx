@@ -36,11 +36,15 @@ function MoveItemRow({
   actionLabel: string;
   pending: boolean;
   editable: boolean;
-  onMove?: (itemId: string, quantity: number) => void;
+  onMove?: (itemId: string, quantity: number, onSaved: () => void) => void;
 }) {
-  const [quantity, setQuantity] = useState(String(item.quantity));
+  // Null until something is typed: the whole lot, whatever its size becomes.
+  const [draft, setDraft] = useState<string | null>(null);
+  const quantity = draft ?? String(item.quantity);
   const parsed = quantity.trim() === '' ? Number.NaN : Number(quantity);
   const valid = Number.isInteger(parsed) && parsed >= 1 && parsed <= item.quantity;
+  const errorId = useId();
+  const short = parsed > item.quantity;
   return (
     <li className={itemCard}>
       <div className={itemHead}>
@@ -53,7 +57,7 @@ function MoveItemRow({
           className="flex flex-wrap items-end gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            if (valid) onMove(item.id, parsed);
+            if (valid) onMove(item.id, parsed, () => setDraft(null));
           }}
         >
           <label className="grid gap-1 text-small text-text-secondary">
@@ -66,14 +70,16 @@ function MoveItemRow({
               inputMode="numeric"
               aria-label={`Quantidade de ${item.name} para ${actionLabel.toLowerCase()}`}
               aria-invalid={!valid || undefined}
+              aria-describedby={short ? errorId : undefined}
               value={quantity}
               disabled={pending}
-              onChange={(event) => setQuantity(event.target.value)}
+              onChange={(event) => setDraft(event.target.value)}
             />
           </label>
           <Button variant="secondary" type="submit" loading={pending} disabled={!valid}>
             {actionLabel}
           </Button>
+          {short && <p id={errorId} className="m-0 basis-full text-small text-danger-text">Restam {item.quantity}.</p>}
         </form>
       )}
     </li>
@@ -85,7 +91,7 @@ function CoinTransferForm({
   onTransfer,
 }: {
   pending: boolean;
-  onTransfer: (direction: 'toCharacter' | 'toChest', coins: Partial<Coins>) => void;
+  onTransfer: (direction: 'toCharacter' | 'toChest', coins: Partial<Coins>, onSaved: () => void) => void;
 }) {
   const [amounts, setAmounts] = useState(emptyAmounts);
   const parsed = Object.fromEntries(
@@ -102,8 +108,7 @@ function CoinTransferForm({
     const coins = Object.fromEntries(
       COINS.filter((coin) => parsed[coin] > 0).map((coin) => [coin, parsed[coin]]),
     ) as Partial<Coins>;
-    onTransfer(direction, coins);
-    setAmounts(emptyAmounts());
+    onTransfer(direction, coins, () => setAmounts(emptyAmounts()));
   };
   return (
     <div className="grid min-w-0 gap-2">
@@ -164,8 +169,8 @@ export function SheetInventory({
   editable?: boolean;
   pending?: boolean;
   error?: string | null;
-  onMoveItem?: (itemId: string, quantity: number, direction: 'toCharacter' | 'toChest') => void;
-  onTransferCoins?: (direction: 'toCharacter' | 'toChest', coins: Partial<Coins>) => void;
+  onMoveItem?: (itemId: string, quantity: number, direction: 'toCharacter' | 'toChest', onSaved: () => void) => void;
+  onTransferCoins?: (direction: 'toCharacter' | 'toChest', coins: Partial<Coins>, onSaved: () => void) => void;
 }) {
   const headingId = useId();
   const sheetItems = items.filter((item) => item.characterId === characterId);
@@ -182,12 +187,12 @@ export function SheetInventory({
           <ul className={list} aria-label={`Itens de ${characterName}`}>
             {sheetItems.map((item) => (
               <MoveItemRow
-                key={`${item.id}-${item.quantity}`}
+                key={item.id}
                 item={item}
                 actionLabel="Mover para o baú"
                 pending={pending}
                 editable={editable}
-                onMove={onMoveItem && ((itemId, quantity) => onMoveItem(itemId, quantity, 'toChest'))}
+                onMove={onMoveItem && ((itemId, quantity, onSaved) => onMoveItem(itemId, quantity, 'toChest', onSaved))}
               />
             ))}
           </ul>
@@ -203,12 +208,12 @@ export function SheetInventory({
               <ul className={list} aria-label="Itens no baú do grupo">
                 {chestItems.map((item) => (
                   <MoveItemRow
-                    key={`${item.id}-${item.quantity}`}
+                    key={item.id}
                     item={item}
                     actionLabel="Pegar para a ficha"
                     pending={pending}
                     editable={editable}
-                    onMove={onMoveItem && ((itemId, quantity) => onMoveItem(itemId, quantity, 'toCharacter'))}
+                    onMove={onMoveItem && ((itemId, quantity, onSaved) => onMoveItem(itemId, quantity, 'toCharacter', onSaved))}
                   />
                 ))}
               </ul>

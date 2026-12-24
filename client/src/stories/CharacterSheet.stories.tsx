@@ -37,7 +37,10 @@ function Sheet({ interactive = true, ...props }: SheetProps) {
   const [character, setCharacter] = useState(props.character);
   return (
     <CharacterSheetView {...props} character={character}
-      onStateChange={interactive && props.isOwner ? (state) => setCharacter((current) => applyState(current, state)) : undefined} />
+      onStateChange={interactive && props.isOwner ? (state, onSaved) => {
+        setCharacter((current) => applyState(current, state));
+        onSaved?.();
+      } : undefined} />
   );
 }
 

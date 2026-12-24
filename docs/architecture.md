@@ -363,7 +363,9 @@ recusam com 422/409, nunca truncam. As moedas do baú são editadas por delta
 (`POST …/inventory/coins`), então dois ajustes simultâneos somam em vez de se
 sobrescrever. Editar um item manda só os campos mudados e, com a quantidade, a
 que o formulário mostrava ao abrir (`quantityFrom`): se parte do item foi movida
-nesse meio-tempo, o servidor recusa com 409 em vez de duplicar. A ficha também aplica `coinsDelta` em `PATCH …/state`, e o
+nesse meio-tempo, o servidor recusa com 409 em vez de duplicar, e quantidade sem
+`quantityFrom` é 422. Os formulários guardam o que foi digitado até a escrita dar
+certo, e a edição das moedas da ficha parte do saldo em que começou. A ficha também aplica `coinsDelta` em `PATCH …/state`, e o
 formulário completo manda `coinsDelta` na edição, calculado contra o saldo do
 momento em que abriu, e só manda `coins` absoluto na criação. O `PATCH` da
 ficha lê e grava na mesma transação e, quando `coins`/`coinsDelta` não vieram,

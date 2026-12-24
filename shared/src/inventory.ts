@@ -75,7 +75,7 @@ export function parseInventoryItem(raw: unknown): { item: InventoryItemFields } 
   return { item: { name: name.name, quantity: quantity.quantity, note: note.note } };
 }
 
-/** `quantityFrom` comes back when sent: the quantity the editor saw, which the server compares with the stored one. */
+/** A new quantity needs `quantityFrom`, the one the editor saw, which the server compares with the stored one. */
 export function parseInventoryItemPatch(raw: unknown):
   | { patch: Partial<InventoryItemFields>; quantityFrom?: number }
   | { errors: InventoryItemFieldErrors } {
@@ -93,9 +93,9 @@ export function parseInventoryItemPatch(raw: unknown):
     if ('error' in quantity) errors.quantity = quantity.error;
     else patch.quantity = quantity.quantity;
   }
-  if (source.quantityFrom !== undefined) {
+  if (source.quantity !== undefined || source.quantityFrom !== undefined) {
     const seen = parseItemQuantity(source.quantityFrom);
-    if ('error' in seen) errors.quantity ??= seen.error;
+    if ('error' in seen) errors.quantity ??= 'Para mudar a quantidade, informe também a quantidade anterior.';
     else quantityFrom = seen.quantity;
   }
   if (source.note !== undefined) {

@@ -317,13 +317,13 @@ function InventoryTab({
   active: string;
   editable: boolean;
   pending: boolean;
-  onChange: (state: CharacterStateInput) => void;
+  onChange: (state: CharacterStateInput, onSaved?: () => void) => void;
   inventory?: InventoryView;
   inventoryLoading?: boolean;
   inventorySaving?: boolean;
   inventoryError?: string | null;
-  onTransferItem?: (itemId: string, quantity: number, direction: 'toCharacter' | 'toChest') => void;
-  onTransferCoins?: (direction: 'toCharacter' | 'toChest', coins: Partial<Coins>) => void;
+  onTransferItem?: (itemId: string, quantity: number, direction: 'toCharacter' | 'toChest', onSaved: () => void) => void;
+  onTransferCoins?: (direction: 'toCharacter' | 'toChest', coins: Partial<Coins>, onSaved: () => void) => void;
 }) {
   return (
     <SheetTabPanel idPrefix={idPrefix} id="inventory" active={active}>
@@ -378,9 +378,8 @@ function InventoryTab({
       </section>
       <section className="grid min-w-0 gap-2">
         <h3 className="mt-2 font-display text-h2 font-semibold">Moedas</h3>
-        {/* Remounted when the saved coins change, which resets the draft. */}
-        <CoinPurse key={JSON.stringify(character.coins)} coins={character.coins} editable={editable}
-          pending={pending} onSave={(delta) => onChange({ coinsDelta: delta })} />
+        <CoinPurse key={character.id} coins={character.coins} editable={editable}
+          pending={pending} onSave={(delta, onSaved) => onChange({ coinsDelta: delta }, onSaved)} />
       </section>
     </SheetTabPanel>
   );
@@ -531,9 +530,9 @@ export function CharacterSheetView({
   deleteError?: string | null;
   onRoll: (request: LinkedRollRequest) => void;
   /** Absent means read-only state, as for anyone but the owner. */
-  onStateChange?: (state: CharacterStateInput) => void;
-  onTransferItem?: (itemId: string, quantity: number, direction: 'toCharacter' | 'toChest') => void;
-  onTransferCoins?: (direction: 'toCharacter' | 'toChest', coins: Partial<Coins>) => void;
+  onStateChange?: (state: CharacterStateInput, onSaved?: () => void) => void;
+  onTransferItem?: (itemId: string, quantity: number, direction: 'toCharacter' | 'toChest', onSaved: () => void) => void;
+  onTransferCoins?: (direction: 'toCharacter' | 'toChest', coins: Partial<Coins>, onSaved: () => void) => void;
   /** Absent where the sheet is not edited, as on the table. */
   onEdit?: () => void;
   onAskDelete: () => void;
@@ -541,7 +540,7 @@ export function CharacterSheetView({
   onConfirmDelete: () => void;
 }) {
   const { canRoll, canEdit, canChangeState, canDelete } = sheetPermissions(context, isOwner, deletable, Boolean(onEdit), Boolean(onStateChange));
-  const change = (state: CharacterStateInput) => onStateChange?.(state);
+  const change = (state: CharacterStateInput, onSaved?: () => void) => onStateChange?.(state, onSaved);
 
   const tabsId = useId();
   const [tab, setTab] = useState<string>('character');

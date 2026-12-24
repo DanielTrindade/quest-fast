@@ -330,7 +330,7 @@ export type MyCharacterListResponse = { characters: MyCharacter[] };
 
 export type InventoryItemInput = InventoryItemFields & { characterId?: string | null };
 export type InventoryItemPatch = Partial<InventoryItemFields> & {
-  /** The quantity the editor saw when changing it: refused if part of the item moved meanwhile. */
+  /** Required with `quantity`: the one the editor saw, refused if part of the item moved meanwhile. */
   quantityFrom?: number;
 };
 export type InventoryCoinsInput = { delta: CoinDelta };

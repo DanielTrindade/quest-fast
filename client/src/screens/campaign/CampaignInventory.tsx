@@ -56,7 +56,8 @@ export function CampaignInventory({ campaignId }: { campaignId: string }) {
           return;
       }
     },
-    onSuccess: () => {
+    // A refusal means this screen was behind: it reads again too.
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: inventoryKey(campaignId) });
       void queryClient.invalidateQueries({ queryKey: ['character', campaignId] });
       void queryClient.invalidateQueries({ queryKey: ['characters', campaignId] });
@@ -91,11 +92,11 @@ export function CampaignInventory({ campaignId }: { campaignId: string }) {
           archived={archived}
           pending={action.isPending}
           error={action.isError ? errorMessage(action.error) : null}
-          onCreateItem={(item) => action.mutate({ type: 'create', item })}
-          onUpdateItem={(itemId, patch) => action.mutate({ type: 'update', itemId, patch })}
+          onCreateItem={(item, onSuccess) => action.mutate({ type: 'create', item }, { onSuccess })}
+          onUpdateItem={(itemId, patch, onSuccess) => action.mutate({ type: 'update', itemId, patch }, { onSuccess })}
           onDeleteItem={(itemId) => action.mutate({ type: 'delete', itemId })}
-          onAdjustCoins={(delta) => action.mutate({ type: 'coins', delta })}
-          onTransfer={(transfer) => action.mutate({ type: 'transfer', transfer })}
+          onAdjustCoins={(delta, onSuccess) => action.mutate({ type: 'coins', delta }, { onSuccess })}
+          onTransfer={(transfer, onSuccess) => action.mutate({ type: 'transfer', transfer }, { onSuccess })}
         />
       )}
     </CampaignPage>

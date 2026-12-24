@@ -49,7 +49,7 @@ test('every member reads and edits the group chest; the inventory is shared', as
   const potion = await addItem(s.master, s, { name: '  Poção de cura  ', quantity: 3, note: '  Vermelha  ' });
   assert.deepEqual(potion, { id: potion.id, characterId: null, name: 'Poção de cura', quantity: 3, note: 'Vermelha' });
   const rope = await addItem(s.player, s, { name: 'Corda', quantity: 1, note: '' });
-  const edited = await send(s.otherPlayer, `${s.root}/inventory/items/${potion.id}`, 'PATCH', { quantity: 2, note: 'Azul' });
+  const edited = await send(s.otherPlayer, `${s.root}/inventory/items/${potion.id}`, 'PATCH', { quantity: 2, quantityFrom: 3, note: 'Azul' });
   assert.equal(edited.status, 200);
   assert.deepEqual((await body<InventoryItemResponse>(edited)).item, { ...potion, quantity: 2, note: 'Azul' });
 
@@ -80,7 +80,7 @@ test('item fields, quantity and the number of items have limits', async () => {
   }
   const item = await addItem(s.master, s, { quantity: INVENTORY_LIMITS.quantity.max });
   assert.equal((await send(s.master, `${s.root}/inventory/items/${item.id}`, 'PATCH', {})).status, 422);
-  assert.equal((await send(s.master, `${s.root}/inventory/items/${item.id}`, 'PATCH', { quantity: 0 })).status, 422);
+  assert.equal((await send(s.master, `${s.root}/inventory/items/${item.id}`, 'PATCH', { quantity: 0, quantityFrom: item.quantity })).status, 422);
   const renamed = await send(s.master, `${s.root}/inventory/items/${item.id}`, 'PATCH', { note: 'Cheia' });
   assert.equal(renamed.status, 200);
   assert.equal((await body<InventoryItemResponse>(renamed)).item.quantity, INVENTORY_LIMITS.quantity.max);
@@ -333,6 +333,7 @@ test('an edit opened before a transfer never brings the moved quantity back', as
   const edit = (payload: Record<string, unknown>) => send(s.master, `${s.root}/inventory/items/${item.id}`, 'PATCH', payload);
 
   assert.equal((await edit({ quantity: 12, quantityFrom: 10 })).status, 409);
+  assert.equal((await edit({ quantity: 12 })).status, 422);
   const noted = await edit({ note: 'De prata' });
   assert.equal(noted.status, 200);
   assert.equal((await body<InventoryItemResponse>(noted)).item.quantity, 4);
@@ -483,5 +484,5 @@ test('only the owner edits items on a character sheet, not even the master', asy
   assert.equal((await send(s.master, `${s.root}/inventory/items/${item.id}`, 'PATCH', { quantity: 2 })).status, 403);
   assert.equal((await send(s.player, `${s.root}/inventory/items/${item.id}`, 'PATCH', { quantity: 2 })).status, 403);
   assert.equal((await send(s.master, `${s.root}/inventory/items/${item.id}`, 'DELETE')).status, 403);
-  assert.equal((await send(s.otherPlayer, `${s.root}/inventory/items/${item.id}`, 'PATCH', { quantity: 2 })).status, 200);
+  assert.equal((await send(s.otherPlayer, `${s.root}/inventory/items/${item.id}`, 'PATCH', { quantity: 2, quantityFrom: 1 })).status, 200);
 });

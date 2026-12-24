@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import {
   CHARACTER_LIMITS,
   COINS,
@@ -13,7 +13,7 @@ import {
   type InventoryItemView,
   type InventoryTransferInput,
 } from '@quest-fast/shared';
-import { itemChanges } from '../lib/inventory-edit';
+import { editsStaleQuantity, itemChanges } from '../lib/inventory-edit';
 import { COIN_LABELS } from '../lib/sheet-labels';
 import { sheetEmpty } from './layout-styles';
 import { Button } from './Button';
@@ -101,11 +101,11 @@ function ItemForm({
   formLabel: string;
   submitLabel: string;
   pending: boolean;
-  /** `opened` is the item as the form opened with it, which may have changed since. */
-  onSubmit: (item: InventoryItemFields, opened: InventoryItemFields | undefined) => void;
+  /** `base` is the item the edit started from, which may have changed since; `onSaved` clears a form that adds. */
+  onSubmit: (item: InventoryItemFields, base: InventoryItemFields | undefined, onSaved: () => void) => void;
   onCancel?: () => void;
 }) {
-  const [opened] = useState(initial);
+  const baseRef = useRef(initial);
   const [fields, setFields] = useState({
     name: initial?.name ?? '',
     quantity: String(initial?.quantity ?? 1),
@@ -122,9 +122,14 @@ function ItemForm({
       setErrors(parsed.errors);
       return;
     }
+    const base = baseRef.current;
+    if (base && initial && editsStaleQuantity(base, initial, parsed.item)) {
+      baseRef.current = { ...base, quantity: initial.quantity };
+      setErrors({ quantity: `Agora são ${initial.quantity} (eram ${base.quantity}). Confira e salve de novo.` });
+      return;
+    }
     setErrors({});
-    onSubmit(parsed.item, opened);
-    if (!opened) setFields({ name: '', quantity: '1', note: '' });
+    onSubmit(parsed.item, base, () => setFields({ name: '', quantity: '1', note: '' }));
   };
   return (
     <form
@@ -141,6 +146,7 @@ function ItemForm({
           label="Nome"
           required
           maxLength={INVENTORY_LIMITS.name}
+          readOnly={pending}
           value={fields.name}
           error={errors.name}
           onChange={(event) => {
@@ -154,6 +160,7 @@ function ItemForm({
           type="number"
           min={INVENTORY_LIMITS.quantity.min}
           max={INVENTORY_LIMITS.quantity.max}
+          readOnly={pending}
           value={fields.quantity}
           error={errors.quantity}
           onChange={(event) => {
@@ -164,6 +171,7 @@ function ItemForm({
         <Field
           label="Nota (opcional)"
           maxLength={INVENTORY_LIMITS.note}
+          readOnly={pending}
           value={fields.note}
           error={errors.note}
           onChange={(event) => {
@@ -191,7 +199,7 @@ function CoinDeltaForm({
   onAdjust,
 }: {
   pending: boolean;
-  onAdjust: (delta: CoinDelta) => void;
+  onAdjust: (delta: CoinDelta, onSaved: () => void) => void;
 }) {
   const [amounts, setAmounts] = useState(emptyAmounts);
   const parsed = Object.fromEntries(
@@ -211,8 +219,7 @@ function CoinDeltaForm({
     const delta = Object.fromEntries(
       COINS.filter((coin) => parsed[coin] !== 0).map((coin) => [coin, parsed[coin]]),
     ) as CoinDelta;
-    onAdjust(delta);
-    setAmounts(emptyAmounts());
+    onAdjust(delta, () => setAmounts(emptyAmounts()));
   };
   return (
     <div className="grid min-w-0 gap-2">
@@ -290,6 +297,7 @@ function MoveToCharacterForm({
           min={1}
           max={item.quantity}
           value={quantity}
+          error={parsed > item.quantity ? `Restam ${item.quantity}.` : undefined}
           disabled={pending}
           onChange={(event) => setQuantity(event.target.value)}
         />
@@ -335,6 +343,7 @@ function ReturnToChestForm({
         min={1}
         max={item.quantity}
         value={quantity}
+        error={parsed > item.quantity ? `Restam ${item.quantity}.` : undefined}
         disabled={pending}
         onChange={(event) => setQuantity(event.target.value)}
       />
@@ -357,7 +366,7 @@ function CoinTransferForm({
 }: {
   characters: GroupInventoryCharacter[];
   pending: boolean;
-  onTransfer: (characterId: string, direction: 'toCharacter' | 'toChest', coins: Partial<Coins>) => void;
+  onTransfer: (characterId: string, direction: 'toCharacter' | 'toChest', coins: Partial<Coins>, onSaved: () => void) => void;
 }) {
   const [characterId, setCharacterId] = useState(characters[0]?.id ?? '');
   const [amounts, setAmounts] = useState(emptyAmounts);
@@ -375,8 +384,7 @@ function CoinTransferForm({
     const coins = Object.fromEntries(
       COINS.filter((coin) => parsed[coin] > 0).map((coin) => [coin, parsed[coin]]),
     ) as Partial<Coins>;
-    onTransfer(characterId, direction, coins);
-    setAmounts(emptyAmounts());
+    onTransfer(characterId, direction, coins, () => setAmounts(emptyAmounts()));
   };
   return (
     <section aria-label="Mover moedas entre o baú e uma ficha" className={form}>
@@ -424,6 +432,7 @@ function CoinTransferForm({
 /**
  * The campaign's group inventory: the chest every member edits, and the items
  * and coins on each character, with transfers to and from the owner's sheets.
+ * A form keeps what was typed until `onSaved`: a refused action loses nothing.
  */
 export function GroupInventory({
   coins,
@@ -446,11 +455,11 @@ export function GroupInventory({
   archived?: boolean;
   pending?: boolean;
   error?: string | null;
-  onCreateItem?: (input: InventoryItemFields) => void;
-  onUpdateItem?: (itemId: string, patch: InventoryItemPatch) => void;
+  onCreateItem?: (input: InventoryItemFields, onSaved: () => void) => void;
+  onUpdateItem?: (itemId: string, patch: InventoryItemPatch, onSaved: () => void) => void;
   onDeleteItem?: (itemId: string) => void;
-  onAdjustCoins?: (delta: CoinDelta) => void;
-  onTransfer?: (transfer: InventoryTransferInput) => void;
+  onAdjustCoins?: (delta: CoinDelta, onSaved: () => void) => void;
+  onTransfer?: (transfer: InventoryTransferInput, onSaved: () => void) => void;
 }) {
   const itemsHeadingId = useId();
   const sheetsHeadingId = useId();
@@ -465,7 +474,7 @@ export function GroupInventory({
   const canTransfer = editable && Boolean(onTransfer);
 
   const itemRow = (item: InventoryItemView, own: boolean) => {
-    if (editingId === item.id) {
+    if (editingId === item.id && editable && own) {
       return (
         <li key={item.id} className={itemCard}>
           <ItemForm
@@ -473,10 +482,10 @@ export function GroupInventory({
             formLabel={`Editar ${item.name}`}
             submitLabel="Salvar item"
             pending={pending}
-            onSubmit={(fields, opened) => {
-              const patch = itemChanges(opened ?? item, fields);
-              if (Object.keys(patch).length > 0) onUpdateItem?.(item.id, patch);
-              setEditingId(null);
+            onSubmit={(fields, base) => {
+              const patch = itemChanges(base ?? item, fields);
+              if (Object.keys(patch).length === 0) setEditingId(null);
+              else onUpdateItem?.(item.id, patch, () => setEditingId(null));
             }}
             onCancel={() => setEditingId(null)}
           />
@@ -506,8 +515,7 @@ export function GroupInventory({
                 characters={ownCharacters}
                 pending={pending}
                 onSubmit={(characterId, quantity) => {
-                  onTransfer({ kind: 'item', itemId: item.id, quantity, direction: 'toCharacter', characterId });
-                  setMovingId(null);
+                  onTransfer({ kind: 'item', itemId: item.id, quantity, direction: 'toCharacter', characterId }, () => setMovingId(null));
                 }}
                 onCancel={() => setMovingId(null)}
               />
@@ -517,8 +525,7 @@ export function GroupInventory({
               item={item}
               pending={pending}
               onSubmit={(quantity) => {
-                onTransfer({ kind: 'item', itemId: item.id, quantity, direction: 'toChest' });
-                setMovingId(null);
+                onTransfer({ kind: 'item', itemId: item.id, quantity, direction: 'toChest' }, () => setMovingId(null));
               }}
               onCancel={() => setMovingId(null)}
             />
@@ -559,7 +566,7 @@ export function GroupInventory({
               formLabel="Adicionar item ao baú"
               submitLabel="Adicionar item"
               pending={pending}
-              onSubmit={(item) => onCreateItem(item)}
+              onSubmit={(item, _base, onSaved) => onCreateItem(item, onSaved)}
             />
           )}
         </section>
@@ -571,7 +578,7 @@ export function GroupInventory({
           <CoinTransferForm
             characters={ownCharacters}
             pending={pending}
-            onTransfer={(characterId, direction, moved) => onTransfer({ kind: 'coins', characterId, direction, coins: moved })}
+            onTransfer={(characterId, direction, moved, onSaved) => onTransfer({ kind: 'coins', characterId, direction, coins: moved }, onSaved)}
           />
         )}
         <section aria-label="Itens nas fichas" className="grid min-w-0 gap-3">

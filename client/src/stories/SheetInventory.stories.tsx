@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import { Button } from '../components/Button';
 import { SheetInventory } from '../components/SheetInventory';
 import { Surface } from '../components/Surface';
 import { chestCoins, inventoryItems } from './fixtures/inventory';
@@ -37,6 +39,40 @@ export const Dono: Story = {
       await expect(page.getByRole('button', { name: 'Levar para a ficha' })).toBeEnabled();
       await userEvent.click(page.getByRole('button', { name: 'Levar para a ficha' }));
     }
+  },
+};
+
+/** Someone takes one while the owner types how many to take: the typed amount stays, and is checked against what is left. */
+export const LoteMudaDuranteAEdicao: Story = {
+  name: 'Lote muda durante a edição',
+  args: { items: [{ id: 'arrows', characterId: null, name: 'Flechas', quantity: 4, note: '' }] },
+  render: function Shared(args) {
+    const [items, setItems] = useState(args.items);
+    return (
+      <>
+        <SheetInventory {...args} items={items} />
+        <Button variant="secondary" onClick={() => setItems((current) => current.map((item) => ({ ...item, quantity: item.quantity - 1 })))}>
+          Outro jogador pega 1
+        </Button>
+      </>
+    );
+  },
+  play: async ({ canvasElement, args }) => {
+    const [region] = within(canvasElement).getAllByRole('region', { name: /^Tema / });
+    const page = within(region!);
+    const quantity = page.getByLabelText('Quantidade de Flechas para pegar para a ficha');
+    const take = page.getByRole('button', { name: 'Outro jogador pega 1' });
+    await userEvent.click(take);
+    await expect(quantity).toHaveValue(3);
+    await userEvent.clear(quantity);
+    await userEvent.type(quantity, '2');
+    await userEvent.click(take);
+    await expect(quantity).toHaveValue(2);
+    await userEvent.click(page.getByRole('button', { name: 'Pegar para a ficha' }));
+    await expect(args.onMoveItem).toHaveBeenLastCalledWith('arrows', 2, 'toCharacter', expect.any(Function));
+    await userEvent.click(take);
+    await expect(page.getByText('Restam 1.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Pegar para a ficha' })).toBeDisabled();
   },
 };
 

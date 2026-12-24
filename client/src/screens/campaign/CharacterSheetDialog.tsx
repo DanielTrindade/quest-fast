@@ -27,16 +27,18 @@ function itemTransfer(characterId: string, itemId: string, quantity: number, dir
   return { kind: 'item', itemId, quantity, direction, characterId };
 }
 
-function transferItemHandler(isOwner: boolean, context: SheetContext, characterId: string, mutate: (input: InventoryTransferInput) => void) {
+type TransferMutate = (input: InventoryTransferInput, options: { onSuccess: () => void }) => void;
+
+function transferItemHandler(isOwner: boolean, context: SheetContext, characterId: string, mutate: TransferMutate) {
   if (!isOwner || context !== 'table') return undefined;
-  return (itemId: string, quantity: number, direction: 'toCharacter' | 'toChest') =>
-    mutate(itemTransfer(characterId, itemId, quantity, direction));
+  return (itemId: string, quantity: number, direction: 'toCharacter' | 'toChest', onSaved: () => void) =>
+    mutate(itemTransfer(characterId, itemId, quantity, direction), { onSuccess: onSaved });
 }
 
-function transferCoinsHandler(isOwner: boolean, context: SheetContext, characterId: string, mutate: (input: InventoryTransferInput) => void) {
+function transferCoinsHandler(isOwner: boolean, context: SheetContext, characterId: string, mutate: TransferMutate) {
   if (!isOwner || context !== 'table') return undefined;
-  return (direction: 'toCharacter' | 'toChest', coins: Partial<Coins>) =>
-    mutate({ kind: 'coins', direction, characterId, coins });
+  return (direction: 'toCharacter' | 'toChest', coins: Partial<Coins>, onSaved: () => void) =>
+    mutate({ kind: 'coins', direction, characterId, coins }, { onSuccess: onSaved });
 }
 
 function inventoryErrorOf(inventory: { isError: boolean; error: unknown }, transfer: { isError: boolean; error: unknown }) {
@@ -115,8 +117,10 @@ export function CharacterSheetDialog({
   });
   const transfer = useMutation({
     mutationFn: (input: InventoryTransferInput) => api.transferInventory(campaignId, input),
-    onSuccess: (response) => {
-      queryClient.setQueryData(inventoryKey(campaignId), response);
+    // Asked again instead of taking the answer: a late one would undo what the
+    // socket already brought. A refusal also means this screen was behind.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: inventoryKey(campaignId) });
       void queryClient.invalidateQueries({ queryKey: ['character', campaignId, characterId] });
       void queryClient.invalidateQueries({ queryKey: ['characters', campaignId] });
       void queryClient.invalidateQueries({ queryKey: ['my-characters'] });
@@ -178,7 +182,7 @@ export function CharacterSheetDialog({
           lastRoll={lastRoll}
           stateSaving={changeState.isPending}
           stateError={changeState.isError ? errorMessage(changeState.error) : null}
-          onStateChange={isOwner ? (state) => changeState.mutate(state) : undefined}
+          onStateChange={isOwner ? (state, onSaved) => changeState.mutate(state, { onSuccess: onSaved }) : undefined}
           confirmingDelete={confirmingDelete}
           deleting={remove.isPending}
           deleteError={remove.isError ? errorMessage(remove.error) : null}

@@ -14,18 +14,26 @@ function toDraft(coins: Coins) {
 
 /**
  * The five coins of the official sheet. The owner edits a draft and saves it
- * as a delta; remount with a `key` derived from `coins` to reset after saving.
+ * as a delta over the balance the edit started from, so coins that arrive
+ * meanwhile neither erase the draft nor are undone by it.
  */
 export function CoinPurse({ coins, editable = false, pending = false, onSave }: {
   coins: Coins;
   editable?: boolean;
   pending?: boolean;
-  onSave?: (delta: CoinDelta) => void;
+  onSave?: (delta: CoinDelta, onSaved: () => void) => void;
 }) {
-  const [draft, setDraft] = useState(() => toDraft(coins));
+  const [editing, setEditing] = useState<{ base: Coins; draft: Record<keyof Coins, string> } | null>(null);
+  const base = editing?.base ?? coins;
+  const draft = editing?.draft ?? toDraft(coins);
   const parsed = Object.fromEntries(COINS.map((coin) => [coin, draft[coin].trim() === '' ? Number.NaN : Number(draft[coin])])) as Coins;
   const valid = COINS.every((coin) => Number.isInteger(parsed[coin]) && parsed[coin] >= 0 && parsed[coin] <= CHARACTER_LIMITS.coins);
-  const dirty = COINS.some((coin) => parsed[coin] !== coins[coin]);
+  const dirty = COINS.some((coin) => parsed[coin] !== base[coin]);
+  const moved = dirty && COINS.some((coin) => coins[coin] !== base[coin]);
+  const change = (coin: keyof Coins, value: string) => {
+    const next = { ...draft, [coin]: value };
+    setEditing(COINS.every((each) => next[each] === String(base[each])) ? null : { base, draft: next });
+  };
 
   if (!editable) {
     return (
@@ -52,15 +60,20 @@ export function CoinPurse({ coins, editable = false, pending = false, onSave }: 
               <Input className="px-1 text-center" type="number" min={0} max={CHARACTER_LIMITS.coins} inputMode="numeric"
                 aria-label={COIN_LABELS[coin].name} value={draft[coin]} disabled={pending}
                 aria-invalid={!(Number.isInteger(parsed[coin]) && parsed[coin] >= 0) || undefined}
-                onChange={(event) => setDraft((current) => ({ ...current, [coin]: event.target.value }))} />
+                onChange={(event) => change(coin, event.target.value)} />
             </label>
           </div>
         ))}
       </div>
+      {moved && (
+        <p role="status" className="m-0 text-small text-text-secondary">
+          O saldo mudou enquanto você editava. Ao salvar, só a sua diferença entra no saldo atual.
+        </p>
+      )}
       {dirty && (
         <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="ghost" disabled={pending} onClick={() => setDraft(toDraft(coins))}>Desfazer</Button>
-          <Button variant="secondary" loading={pending} disabled={!valid} onClick={() => onSave?.(coinDeltaBetween(coins, parsed))}>
+          <Button variant="ghost" disabled={pending} onClick={() => setEditing(null)}>Desfazer</Button>
+          <Button variant="secondary" loading={pending} disabled={!valid} onClick={() => onSave?.(coinDeltaBetween(base, parsed), () => setEditing(null))}>
             Salvar moedas
           </Button>
         </div>
