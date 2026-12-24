@@ -43,7 +43,7 @@ export type ImportedAttack = Pick<Attack, 'name' | 'damage' | 'damageType' | 'no
 );
 
 /** Every optional part of the input filled, so the editor gets a full draft. */
-export type ImportedSheet = Omit<Required<Omit<CharacterInput, 'avatarAssetId'>>, 'attacks'> & {
+export type ImportedSheet = Omit<Required<Omit<CharacterInput, 'avatarAssetId' | 'coinsDelta'>>, 'attacks'> & {
   attacks: ImportedAttack[];
 };
 

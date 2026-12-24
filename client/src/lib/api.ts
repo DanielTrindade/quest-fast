@@ -35,6 +35,12 @@ import type {
   InitiativeRequest,
   DamageRollRequest,
   LinkedRollRequest,
+  InventoryCoinsInput,
+  InventoryItemInput,
+  InventoryItemPatch,
+  InventoryItemResponse,
+  InventoryResponse,
+  InventoryTransferInput,
   MeResponse,
   OnboardingPatch,
   OnboardingResponse,
@@ -339,6 +345,18 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+
+  inventory: (campaignId: string) => request<InventoryResponse>(`/api/campaigns/${campaignId}/inventory`),
+  createInventoryItem: (campaignId: string, input: InventoryItemInput) =>
+    request<InventoryItemResponse>(`/api/campaigns/${campaignId}/inventory/items`, { method: 'POST', body: JSON.stringify(input) }),
+  updateInventoryItem: (campaignId: string, itemId: string, patch: InventoryItemPatch) =>
+    request<InventoryItemResponse>(`/api/campaigns/${campaignId}/inventory/items/${itemId}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  deleteInventoryItem: (campaignId: string, itemId: string) =>
+    request<void>(`/api/campaigns/${campaignId}/inventory/items/${itemId}`, { method: 'DELETE' }),
+  adjustInventoryCoins: (campaignId: string, input: InventoryCoinsInput) =>
+    request<InventoryResponse>(`/api/campaigns/${campaignId}/inventory/coins`, { method: 'POST', body: JSON.stringify(input) }),
+  transferInventory: (campaignId: string, input: InventoryTransferInput) =>
+    request<InventoryResponse>(`/api/campaigns/${campaignId}/inventory/transfer`, { method: 'POST', body: JSON.stringify(input) }),
 
   worldEntries: (campaignId: string) => request<WorldListResponse>(`/api/campaigns/${campaignId}/world`),
   worldEntry: (campaignId: string, entryId: string) =>

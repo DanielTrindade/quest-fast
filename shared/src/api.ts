@@ -14,6 +14,7 @@ import type { SaveBonuses, SaveEffect, SaveRoll } from './attack.ts';
 import type { ActiveCondition, COMBATANT_SOURCES, CombatReminder, ENCOUNTER_STATUSES, HealthBand, HpOperation } from './combat.ts';
 import type { CombatEffect, CombatEffectInput, CombatEffectSummary } from './effects.ts';
 import type { SummonInitiativeMode, SummonLinkInput } from './summons.ts';
+import type { CoinDelta, InventoryItemFields, InventoryItemView, InventoryView } from './inventory.ts';
 
 /**
  * Contract between server and client. Dates travel as ISO 8601; formatting
@@ -217,7 +218,8 @@ export type CharacterSheet = {
 /**
  * What the editor sends to create or update a sheet. Everything added by the
  * official sheet is optional and defaults on the server, so older clients stay
- * valid. Session state is not part of it, except coins (starting gold).
+ * valid. Session state is not part of it, except coins (starting gold) and
+ * coinsDelta (an edit by amount against the balance the form opened with).
  */
 export type CharacterInput = {
   name: string;
@@ -261,6 +263,8 @@ export type CharacterInput = {
   equipment?: string;
   attunedItems?: string[];
   coins?: Coins;
+  /** On edit, a change by amount against the current balance; not sent with `coins`. */
+  coinsDelta?: CoinDelta;
 };
 
 /** A partial update of what changes during play; absent keys stay as they are. */
@@ -273,6 +277,8 @@ export type CharacterStateInput = {
   /** Nine spent counts, 1st to 9th circle. */
   spellSlotsSpent?: number[];
   coins?: Coins;
+  /** A change by amount, never a final balance: two at the same time both count. */
+  coinsDelta?: CoinDelta;
   /** The whole list. The sheet sets no duration: one already counting in a fight is kept. */
   conditions?: ActiveCondition[];
   concentrating?: boolean;
@@ -321,6 +327,15 @@ export type CharacterResponse = { character: CharacterSheet };
 /** A sheet in the account gallery, with the campaign it belongs to and whether that campaign is archived. */
 export type MyCharacter = CharacterSheet & { campaignName: string; campaignArchivedAt: string | null };
 export type MyCharacterListResponse = { characters: MyCharacter[] };
+
+export type InventoryItemInput = InventoryItemFields & { characterId?: string | null };
+export type InventoryItemPatch = Partial<InventoryItemFields> & {
+  /** Required with `quantity`: the one the editor saw, refused if part of the item moved meanwhile. */
+  quantityFrom?: number;
+};
+export type InventoryCoinsInput = { delta: CoinDelta };
+export type InventoryResponse = { inventory: InventoryView };
+export type InventoryItemResponse = { item: InventoryItemView };
 
 export type Asset = {
   id: string;
@@ -591,6 +606,11 @@ export type SocketMessage =
    * what each one may read.
    */
   | { type: 'world.changed' }
+  /**
+   * The group inventory, a character's items or coins changed. A hint with no
+   * data, to every member: the client asks the server again.
+   */
+  | { type: 'inventory.changed' }
   /** The campaign was archived or reopened: a hint with no data, the client reads the campaign again. */
   | { type: 'campaign.changed' };
 

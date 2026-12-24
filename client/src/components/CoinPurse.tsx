@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CHARACTER_LIMITS, COINS, type Coins } from '@quest-fast/shared';
+import { CHARACTER_LIMITS, COINS, coinDeltaBetween, type CoinDelta, type Coins } from '@quest-fast/shared';
 import { COIN_LABELS } from '../lib/sheet-labels';
 import { Button } from './Button';
 import { Input } from './ui/input';
@@ -12,20 +12,34 @@ function toDraft(coins: Coins) {
   return Object.fromEntries(COINS.map((coin) => [coin, String(coins[coin])])) as Record<keyof Coins, string>;
 }
 
+function parseDraft(draft: Record<keyof Coins, string>) {
+  return Object.fromEntries(COINS.map((coin) => [coin, draft[coin].trim() === '' ? Number.NaN : Number(draft[coin])])) as Coins;
+}
+
 /**
  * The five coins of the official sheet. The owner edits a draft and saves it
- * at once; remount with a `key` derived from `coins` to reset after saving.
+ * as a delta over the balance the edit started from, so coins that arrive
+ * meanwhile neither erase the draft nor are undone by it.
  */
 export function CoinPurse({ coins, editable = false, pending = false, onSave }: {
   coins: Coins;
   editable?: boolean;
   pending?: boolean;
-  onSave?: (coins: Coins) => void;
+  onSave?: (delta: CoinDelta, onSaved: () => void) => void;
 }) {
-  const [draft, setDraft] = useState(() => toDraft(coins));
-  const parsed = Object.fromEntries(COINS.map((coin) => [coin, draft[coin].trim() === '' ? Number.NaN : Number(draft[coin])])) as Coins;
+  const [editing, setEditing] = useState<{ base: Coins; draft: Record<keyof Coins, string> } | null>(null);
+  const base = editing?.base ?? coins;
+  const draft = editing?.draft ?? toDraft(coins);
+  const parsed = parseDraft(draft);
   const valid = COINS.every((coin) => Number.isInteger(parsed[coin]) && parsed[coin] >= 0 && parsed[coin] <= CHARACTER_LIMITS.coins);
-  const dirty = COINS.some((coin) => parsed[coin] !== coins[coin]);
+  const dirty = COINS.some((coin) => parsed[coin] !== base[coin]);
+  const moved = editing !== null && COINS.some((coin) => coins[coin] !== base[coin]);
+  const change = (coin: keyof Coins, value: string) => setEditing({ base, draft: { ...draft, [coin]: value } });
+  // The same amounts ("012" over 12 too) are no edit, so the balance shows again.
+  // Only on leaving the field: while typing, "15" goes through 1.
+  const leave = () => {
+    if (!dirty) setEditing(null);
+  };
 
   if (!editable) {
     return (
@@ -52,15 +66,20 @@ export function CoinPurse({ coins, editable = false, pending = false, onSave }: 
               <Input className="px-1 text-center" type="number" min={0} max={CHARACTER_LIMITS.coins} inputMode="numeric"
                 aria-label={COIN_LABELS[coin].name} value={draft[coin]} disabled={pending}
                 aria-invalid={!(Number.isInteger(parsed[coin]) && parsed[coin] >= 0) || undefined}
-                onChange={(event) => setDraft((current) => ({ ...current, [coin]: event.target.value }))} />
+                onChange={(event) => change(coin, event.target.value)} onBlur={leave} />
             </label>
           </div>
         ))}
       </div>
+      {moved && (
+        <p role="status" className="m-0 text-small text-text-secondary">
+          O saldo mudou enquanto você editava. Ao salvar, só a sua diferença entra no saldo atual.
+        </p>
+      )}
       {dirty && (
         <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="ghost" disabled={pending} onClick={() => setDraft(toDraft(coins))}>Desfazer</Button>
-          <Button variant="secondary" loading={pending} disabled={!valid} onClick={() => onSave?.(parsed)}>
+          <Button variant="ghost" disabled={pending} onClick={() => setEditing(null)}>Desfazer</Button>
+          <Button variant="secondary" loading={pending} disabled={!valid} onClick={() => onSave?.(coinDeltaBetween(base, parsed), () => setEditing(null))}>
             Salvar moedas
           </Button>
         </div>

@@ -88,6 +88,10 @@ parameter properties. Os imports levam a extensão `.ts`.
 - `world.ts`: entradas do mundo (NPC, local, quest, diário): validação,
   quem vê cada uma (`canViewEntry`), o que cada papel recebe
   (`toEntryView`, sem as notas do mestre para o jogador) e a ordem da lista.
+- `inventory.ts`: inventário do grupo: limites de item e de quantidade,
+  leitura e validação de item e de transferência e a conta de moedas por delta
+  (`applyCoinDelta`, que recusa saldo insuficiente e estouro de 999.999 em vez
+  de truncar).
 - `invite.ts`, `role.ts`: código de convite e papéis (`master`, `player`).
 - `invite-link.ts`: caminho e textos do convite (`invitePath`,
   `invitePreviewText`), link do WhatsApp, destino de retorno do login
@@ -102,11 +106,16 @@ Tudo aqui é função pura, com teste unitário ao lado (`*.test.ts`, rodando no
 
 - `src/schema.ts`: tabelas `users`, `sessions`, `campaigns`,
   `campaign_members`, `campaign_bans`, `assets`, `characters`, `session_events`,
-  `chat_messages` e, do combate, `statblocks`, `encounters` e `combatants`. Partes
+  `chat_messages`, `group_items` e, do combate, `statblocks`, `encounters` e
+  `combatants`. Partes
   extensas da ficha (perícias, ataques, magias, inventário) e o `payload` dos
   eventos são colunas JSON. Um campo novo dentro delas não ganha migração: o
   servidor lê o JSON antigo com o padrão documentado (um ataque salvo sem
-  `kind` é uma rolagem de ataque).
+  `kind` é uma rolagem de ataque). `group_items` guarda os itens identificados
+  do inventário do grupo: `character_id` nulo é o baú da campanha e preenchido
+  é o item na ficha daquele personagem (a FK usa `ON DELETE SET NULL`, então
+  excluir o personagem devolve os itens ao baú). As moedas do baú ficam em
+  `campaigns.coins`, nas mesmas cinco denominações da ficha.
 - **Personagem ativo:** `characters.active` marca o personagem que o jogador
   leva à mesa de uma campanha. O índice único parcial
   `characters_one_active_idx` (`campaign_id`, `owner_id` onde `active = 1`)
@@ -143,6 +152,7 @@ src/
   dice/           rolagem livre
   feed/           leitura paginada do feed
   chat/           chat da mesa: mensagens, menções, retenção e limite de frequência
+  inventory/      inventário do grupo: baú, itens nas fichas e transferências atômicas
   assets/         upload e normalização de imagens (store em disco, no R2 ou em memória)
   events/         EventHub, persistência e redação do feed, WebSocket
   validation.ts   parsers de entrada compartilhados (InputError, ataques)
@@ -169,6 +179,7 @@ montado em `app.ts`:
 | `/api/campaigns/:campaignId/statblocks` | `statblocks/` |
 | `/api/campaigns/:campaignId/encounters` | `combat/` |
 | `/api/campaigns/:campaignId/scenes` | `scenes/` |
+| `/api/campaigns/:campaignId/inventory` | `inventory/` |
 | `/api/campaigns/:campaignId/ws` | `events/ws.ts` (upgrade) |
 
 As dependências chegam por injeção (`createApp(deps)`), não por import de
@@ -198,7 +209,9 @@ src/
   aberto; painel lateral com o turno e as abas Ações, Dados e Feed; abaixo, a
   fila do combate e o grupo), Preparo (`/prep`: encontros e bestiário, só do mestre), Mundo
   (`/world`: NPCs, locais, quests e diário; todos leem o que o servidor deixa,
-  só o mestre escreve; no celular a entrada aberta toma o lugar da lista) e Jogadores
+  só o mestre escreve; no celular a entrada aberta toma o lugar da lista),
+  Inventário (`/inventory`: o baú do grupo e os itens nas fichas; todo membro
+  edita o baú e move para a própria ficha) e Jogadores
   (`/players`: o convite em destaque, membros, bloqueados). O item ativo do menu vem da rota
   (`aria-current="page"`). Jogador em `/prep` vê "não encontrado", como o
   servidor responde ao que não é dele. Rotas em inglês, texto em pt-BR.
@@ -228,7 +241,9 @@ src/
   `lib/scene-cache.ts`, que descarta `version` menor que a já vista. Criar,
   editar, mudar o estado, ativar ou excluir uma ficha publica
   `characters.changed`, um aviso sem dados: quem está na sala refaz a consulta
-  do elenco, das fichas abertas e da galeria. `chat.message` e `chat.removed`
+  do elenco, das fichas abertas e da galeria. `inventory.changed`, também sem
+  dados, invalida o inventário e as fichas abertas (`lib/inventory-cache.ts`),
+  já que mover algo muda o baú e a ficha ao mesmo tempo. `chat.message` e `chat.removed`
   entram via `lib/chat-cache.ts`, que guarda os ids removidos: nem uma resposta
   atrasada, nem uma página antiga, nem o refetch da reconexão trazem de volta
   o texto de uma mensagem removida.
@@ -329,6 +344,36 @@ digitado de uma vez.
   A imagem da entrada é um asset da mesma campanha; trocar, tirar a imagem
   ou excluir a entrada só desliga o asset, como no bestiário (a spec previa
   apagá-lo; o arquivo fica, com UUID novo a cada upload).
+
+### Inventário do grupo
+
+O baú da campanha e os itens identificados nas fichas (#192). Todo membro lê e
+edita o baú: itens com nome, quantidade e nota opcional, e as cinco moedas da
+ficha. O inventário é um só (`GET /api/campaigns/:id/inventory`); os itens
+moram em `group_items` com `character_id` nulo no baú ou preenchido na ficha,
+e o `equipment` em texto livre da ficha continua ao lado, sem conversão nem
+interpretação. Mover item ou moedas entre o baú e uma ficha é uma requisição
+só (`POST …/inventory/transfer`), resolvida numa transação SQLite: valida
+saldo, quantidade, o personagem da mesma campanha e que quem pede é o dono da
+ficha (nem o mestre move de/ou para a ficha alheia). Mover parte da quantidade
+divide a linha; mover tudo muda o `character_id`; excluir o personagem devolve
+os itens ao baú. Os limites (`INVENTORY_LIMITS`: nome 80, nota 200, quantidade
+1–9999, 500 itens por campanha) e o teto de 999.999 moedas por denominação
+recusam com 422/409, nunca truncam. As moedas do baú são editadas por delta
+(`POST …/inventory/coins`), então dois ajustes simultâneos somam em vez de se
+sobrescrever. Editar um item manda só os campos mudados e, com a quantidade, a
+que o formulário mostrava ao abrir (`quantityFrom`): se parte do item foi movida
+nesse meio-tempo, o servidor recusa com 409 em vez de duplicar, e quantidade sem
+`quantityFrom` é 422. Os formulários guardam o que foi digitado até a escrita dar
+certo, e a edição das moedas da ficha parte do saldo em que começou. A ficha também aplica `coinsDelta` em `PATCH …/state`, e o
+formulário completo manda `coinsDelta` na edição, calculado contra o saldo do
+momento em que abriu, e só manda `coins` absoluto na criação. O `PATCH` da
+ficha lê e grava na mesma transação e, quando `coins`/`coinsDelta` não vieram,
+não grava moedas; quando vem `coinsDelta`, aplica sobre o saldo atual. Assim um
+formulário aberto antes de uma transferência não restaura o saldo antigo nem
+apaga a transferência ao editar as moedas. Toda escrita
+publica `inventory.changed` sem conteúdo para a sala, e a tela da campanha e a
+aba Inventário da ficha pedem o inventário de novo.
 
 ### Onboarding
 
@@ -911,6 +956,7 @@ O raciocínio completo, com alternativas descartadas, está em
 | Token: trava no `grab`, 30 Hz efêmero, interpolação, grava ao soltar | Liso para quem assiste com atraso de ~65 ms na LAN; último-a-escrever-vence faz o token pular entre dois jogadores | [spike do VTT](history/2026-11-12-vtt-spike.md) |
 | Onboarding no servidor, com progresso derivado dos dados | O tour não volta em outro aparelho, e os primeiros passos não podem ficar marcados sem a coisa feita (nem desmarcados depois de feita) | [Onboarding](#onboarding) |
 | Onboarding pela ação, sem tour de telas nem vídeos | Ensina no lugar onde se usa e com a ação de verdade; não envelhece a cada mudança de tela, como uma gravação envelheceria | [Onboarding](#onboarding) |
+| Inventário do grupo em `group_items` (baú = `character_id` nulo) e `campaigns.coins`, com transferências atômicas por dono da ficha | Uma tabela só serve baú e fichas, o `equipment` em texto livre fica intacto, excluir o personagem devolve os itens ao baú e a #189 reusa itens e moedas; moedas por delta evitam sobrescrita entre membros | [Inventário do grupo](#inventário-do-grupo) |
 | Mapas normalizados no servidor com `sharp` (mozjpeg, 4096 px) | Mapas da mesa caem para ~40 % sem perda visível; o servidor abre o arquivo em vez de confiar no tipo informado | [spike do VTT](history/2026-11-12-vtt-spike.md) |
 | Feed guarda o histórico completo, com paginação por cursor (50 por página, até 100) | Sem medição de uso real que justifique um N ou descarte; o feed é registro do jogo e base do resumo de sessão (#187). A página funda varre desde o evento mais novo (o `OR` do cursor não faz seek), então a decisão é revista quando o medidor mostrar custo real | [Retenção do feed](#retenção-do-feed) |
 

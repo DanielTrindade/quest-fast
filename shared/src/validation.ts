@@ -8,7 +8,7 @@
 import { ABILITIES, isAbility } from './modifiers.ts';
 import { parseDiceExpression } from './dice.ts';
 import { hasDamage, isSaveEffect } from './attack.ts';
-import { CHARACTER_LIMITS as L, COINS, SPELL_SLOT_CAPS, isSize, isSpeed } from './sheet.ts';
+import { CHARACTER_LIMITS as L, COINS, SPELL_SLOT_CAPS, isSize, isSpeed, type Coins } from './sheet.ts';
 import { TURN_LIMITS, isAttacksPerAction } from './turn.ts';
 import { STATBLOCK_LIMITS as S, isChallengeRating } from './combat.ts';
 import type { AttackInput, CharacterInput, StatblockInput, SummonSheetInput } from './api.ts';
@@ -100,7 +100,7 @@ function attackListError(attacks: ReadonlyArray<AttackInput | ImportedAttack>, m
 /** The editor's input, or a sheet imported from a PDF whose blanks are still `null`. */
 type ValidatedInput = Omit<CharacterInput, 'attacks'> & { attacks: ReadonlyArray<AttackInput | ImportedAttack> };
 
-export function validateCharacterInput(input: ValidatedInput): CharacterFieldErrors {
+export function validateCharacterInput(input: ValidatedInput, coinsBase?: Coins): CharacterFieldErrors {
   const errors: CharacterFieldErrors = {};
 
   if (input.name.trim().length === 0) errors.name = 'Informe o nome do personagem.';
@@ -142,7 +142,8 @@ export function validateCharacterInput(input: ValidatedInput): CharacterFieldErr
     errors.abilityScores = `Atributos devem ser números entre ${L.abilityScore.min} e ${L.abilityScore.max}.`;
   }
 
-  if ((input.expertise ?? []).some((skill) => !input.skills.includes(skill))) {
+  const proficientSkills = new Set(input.skills);
+  if ((input.expertise ?? []).some((skill) => !proficientSkills.has(skill))) {
     errors.expertise = 'Especialização exige proficiência na perícia.';
   }
   if (tooLong(input.weaponProficiencies, L.proficiencyText)) {
@@ -196,6 +197,17 @@ export function validateCharacterInput(input: ValidatedInput): CharacterFieldErr
   }
   if (input.coins && COINS.some((coin) => !inRange(input.coins![coin], 0, L.coins))) {
     errors.coins = `Moedas devem ser números entre 0 e ${L.coins}.`;
+  }
+  if (input.coinsDelta) {
+    const delta = input.coinsDelta;
+    const invalid = COINS.some((coin) => {
+      const change = delta[coin];
+      if (change === undefined) return false;
+      if (!Number.isInteger(change)) return true;
+      const value = (coinsBase?.[coin] ?? 0) + change;
+      return value < 0 || value > L.coins;
+    });
+    if (invalid) errors.coins = `Moedas devem ser números entre 0 e ${L.coins}.`;
   }
 
   return errors;

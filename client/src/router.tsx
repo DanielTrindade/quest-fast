@@ -16,6 +16,7 @@ import { CampaignOverview } from './screens/campaign/CampaignOverview';
 import { CampaignPlayers } from './screens/campaign/CampaignPlayers';
 import { CampaignPrep } from './screens/campaign/CampaignPrep';
 import { CampaignWorld } from './screens/campaign/CampaignWorld';
+import { CampaignInventory } from './screens/campaign/CampaignInventory';
 import { CampaignTable } from './screens/campaign/CampaignTable';
 import { Campaigns } from './screens/Campaigns';
 import { Invite } from './screens/Invite';
@@ -182,6 +183,15 @@ const campaignPlayersRoute = createRoute({
   },
 });
 
+const campaignInventoryRoute = createRoute({
+  getParentRoute: () => campaignRoute,
+  path: 'inventory',
+  component: function CampaignInventoryScreen() {
+    const { campaignId } = campaignRoute.useParams();
+    return <CampaignInventory campaignId={campaignId} />;
+  },
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
@@ -189,7 +199,7 @@ const routeTree = rootRoute.addChildren([
   authenticatedRoute.addChildren([
     campaignsRoute,
     myCharactersRoute,
-    campaignRoute.addChildren([campaignOverviewRoute, campaignTableRoute, campaignPrepRoute, campaignWorldRoute, campaignPlayersRoute]),
+    campaignRoute.addChildren([campaignOverviewRoute, campaignTableRoute, campaignPrepRoute, campaignWorldRoute, campaignInventoryRoute, campaignPlayersRoute]),
   ]),
 ]);
 

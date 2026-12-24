@@ -6,6 +6,7 @@ import { campaignSocketUrl, openCampaignSocket, type CampaignSocket, type Socket
 import { chatKey, mergeChatMessage, removeChatMessage } from '../lib/chat-cache';
 import { mergeEncounter, removeEncounter } from '../lib/combat-cache';
 import { mergeFeedEvent } from '../lib/feed-cache';
+import { inventoryKey } from '../lib/inventory-cache';
 import { createRulerPreviewStore, type RulerPreviewSource } from '../lib/ruler-preview';
 import { closeScene, mergeScene, scenesKey } from '../lib/scene-cache';
 import { createMotionStore, type TokenMotionSource } from '../lib/token-motion';
@@ -110,6 +111,8 @@ export function useCampaignSocket(campaignId: string, enabled: boolean): { statu
         // An entry may have been written, revealed or hidden meanwhile.
         queryClient.invalidateQueries({ queryKey: worldKey(campaignId) });
         queryClient.invalidateQueries({ queryKey: worldEntryKey(campaignId) });
+        // The chest or a sheet's items and coins may have changed meanwhile.
+        queryClient.invalidateQueries({ queryKey: inventoryKey(campaignId) });
         // The campaign may have been archived or reopened meanwhile (#197).
         queryClient.invalidateQueries({ queryKey: ['campaign', campaignId] });
         queryClient.invalidateQueries({ queryKey: ['campaigns'] });
@@ -146,6 +149,12 @@ export function useCampaignSocket(campaignId: string, enabled: boolean): { statu
           // Only a hint: the server filters what each one reads when asked again.
           void queryClient.invalidateQueries({ queryKey: worldKey(campaignId) });
           void queryClient.invalidateQueries({ queryKey: worldEntryKey(campaignId) });
+        } else if (message.type === 'inventory.changed') {
+          // Only a hint: every member reads the same chest, and a transfer changes a sheet too.
+          void queryClient.invalidateQueries({ queryKey: inventoryKey(campaignId) });
+          void queryClient.invalidateQueries({ queryKey: ['character', campaignId] });
+          void queryClient.invalidateQueries({ queryKey: ['characters', campaignId] });
+          void queryClient.invalidateQueries({ queryKey: ['my-characters'] });
         }
       },
     });
