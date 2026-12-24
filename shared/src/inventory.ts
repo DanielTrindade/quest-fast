@@ -75,10 +75,14 @@ export function parseInventoryItem(raw: unknown): { item: InventoryItemFields } 
   return { item: { name: name.name, quantity: quantity.quantity, note: note.note } };
 }
 
-export function parseInventoryItemPatch(raw: unknown): { patch: Partial<InventoryItemFields> } | { errors: InventoryItemFieldErrors } {
+/** `quantityFrom` comes back when sent: the quantity the editor saw, which the server compares with the stored one. */
+export function parseInventoryItemPatch(raw: unknown):
+  | { patch: Partial<InventoryItemFields>; quantityFrom?: number }
+  | { errors: InventoryItemFieldErrors } {
   const source = recordOf(raw);
   const errors: InventoryItemFieldErrors = {};
   const patch: Partial<InventoryItemFields> = {};
+  let quantityFrom: number | undefined;
   if (source.name !== undefined) {
     const name = parseItemName(source.name);
     if ('error' in name) errors.name = name.error;
@@ -89,13 +93,18 @@ export function parseInventoryItemPatch(raw: unknown): { patch: Partial<Inventor
     if ('error' in quantity) errors.quantity = quantity.error;
     else patch.quantity = quantity.quantity;
   }
+  if (source.quantityFrom !== undefined) {
+    const seen = parseItemQuantity(source.quantityFrom);
+    if ('error' in seen) errors.quantity ??= seen.error;
+    else quantityFrom = seen.quantity;
+  }
   if (source.note !== undefined) {
     const note = parseItemNote(source.note);
     if ('error' in note) errors.note = note.error;
     else patch.note = note.note;
   }
   if (Object.keys(errors).length > 0) return { errors };
-  return { patch };
+  return quantityFrom === undefined ? { patch } : { patch, quantityFrom };
 }
 
 export function coinDeltaBetween(from: Coins, to: Coins): CoinDelta {

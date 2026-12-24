@@ -9,9 +9,11 @@ import {
   type Coins,
   type InventoryItemFieldErrors,
   type InventoryItemFields,
+  type InventoryItemPatch,
   type InventoryItemView,
   type InventoryTransferInput,
 } from '@quest-fast/shared';
+import { itemChanges } from '../lib/inventory-edit';
 import { COIN_LABELS } from '../lib/sheet-labels';
 import { sheetEmpty } from './layout-styles';
 import { Button } from './Button';
@@ -99,9 +101,11 @@ function ItemForm({
   formLabel: string;
   submitLabel: string;
   pending: boolean;
-  onSubmit: (item: InventoryItemFields) => void;
+  /** `opened` is the item as the form opened with it, which may have changed since. */
+  onSubmit: (item: InventoryItemFields, opened: InventoryItemFields | undefined) => void;
   onCancel?: () => void;
 }) {
+  const [opened] = useState(initial);
   const [fields, setFields] = useState({
     name: initial?.name ?? '',
     quantity: String(initial?.quantity ?? 1),
@@ -119,8 +123,8 @@ function ItemForm({
       return;
     }
     setErrors({});
-    onSubmit(parsed.item);
-    if (!initial) setFields({ name: '', quantity: '1', note: '' });
+    onSubmit(parsed.item, opened);
+    if (!opened) setFields({ name: '', quantity: '1', note: '' });
   };
   return (
     <form
@@ -443,7 +447,7 @@ export function GroupInventory({
   pending?: boolean;
   error?: string | null;
   onCreateItem?: (input: InventoryItemFields) => void;
-  onUpdateItem?: (itemId: string, item: Partial<InventoryItemFields>) => void;
+  onUpdateItem?: (itemId: string, patch: InventoryItemPatch) => void;
   onDeleteItem?: (itemId: string) => void;
   onAdjustCoins?: (delta: CoinDelta) => void;
   onTransfer?: (transfer: InventoryTransferInput) => void;
@@ -469,8 +473,9 @@ export function GroupInventory({
             formLabel={`Editar ${item.name}`}
             submitLabel="Salvar item"
             pending={pending}
-            onSubmit={(fields) => {
-              onUpdateItem?.(item.id, fields);
+            onSubmit={(fields, opened) => {
+              const patch = itemChanges(opened ?? item, fields);
+              if (Object.keys(patch).length > 0) onUpdateItem?.(item.id, patch);
               setEditingId(null);
             }}
             onCancel={() => setEditingId(null)}
@@ -554,7 +559,7 @@ export function GroupInventory({
               formLabel="Adicionar item ao baú"
               submitLabel="Adicionar item"
               pending={pending}
-              onSubmit={onCreateItem}
+              onSubmit={(item) => onCreateItem(item)}
             />
           )}
         </section>

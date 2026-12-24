@@ -163,6 +163,9 @@ export function inventoryRoutes() {
         const parsed = parseInventoryItemPatch(body);
         if ('errors' in parsed) fail(Object.values(parsed.errors)[0] ?? 'Item inválido.');
         if (Object.keys(parsed.patch).length === 0) fail('Nada para atualizar.');
+        if (parsed.quantityFrom !== undefined && parsed.quantityFrom !== current.quantity) {
+          return failure(409, 'A quantidade do item mudou enquanto você editava. Confira e tente de novo.');
+        }
         tx.update(groupItems)
           .set({ ...parsed.patch, updatedAt: new Date() })
           .where(and(eq(groupItems.id, itemId), eq(groupItems.campaignId, campaignId)))

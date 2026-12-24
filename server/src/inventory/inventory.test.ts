@@ -326,6 +326,22 @@ test('two concurrent moves of the same item move it only once and never duplicat
   assert.equal(total, 5);
 });
 
+test('an edit opened before a transfer never brings the moved quantity back', async () => {
+  const s = await setup();
+  const item = await addItem(s.master, s, { name: 'Flechas', quantity: 10 });
+  assert.equal((await transfer(s.player, s, { kind: 'item', itemId: item.id, quantity: 6, direction: 'toCharacter', characterId: s.kaelen.id })).status, 200);
+  const edit = (payload: Record<string, unknown>) => send(s.master, `${s.root}/inventory/items/${item.id}`, 'PATCH', payload);
+
+  assert.equal((await edit({ quantity: 12, quantityFrom: 10 })).status, 409);
+  const noted = await edit({ note: 'De prata' });
+  assert.equal(noted.status, 200);
+  assert.equal((await body<InventoryItemResponse>(noted)).item.quantity, 4);
+  assert.equal((await inventoryOf(s.master, s)).items.reduce((sum, entry) => sum + entry.quantity, 0), 10);
+
+  assert.equal((await edit({ quantity: 5, quantityFrom: 4 })).status, 200);
+  assert.equal((await edit({ quantity: 5, quantityFrom: 'x' })).status, 422);
+});
+
 test('two concurrent coin transfers cannot spend the same coins twice', async () => {
   const s = await setup();
   await send(s.master, `${s.root}/inventory/coins`, 'POST', { delta: { gp: 10 } });
